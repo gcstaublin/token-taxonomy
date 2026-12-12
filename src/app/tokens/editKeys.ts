@@ -3,7 +3,7 @@
 //   Arrow keys on a cell           -> React Aria moves between cells
 //   Enter / F2 on a cell           -> edit it
 //   typing a character on a cell   -> edit it, replacing the text with what's typed
-//   Escape in an editor (list shut) -> cancel and return to the cell
+//   Escape in an editor            -> cancel and return to the cell, even with its list open
 //   Tab / Shift+Tab in an editor   -> commit, move to the next / previous cell
 //   Tab / Shift+Tab anywhere else  -> leave the table (it is one tab stop,
 //                                     as in the WAI-ARIA grid pattern)
@@ -71,11 +71,19 @@ export function onGridKeyDownCapture(e: KeyboardEvent<HTMLElement>) {
   const cell = cellOf(target)
   if (!cell) return
 
-  if (e.key === 'Escape' && target.getAttribute('aria-expanded') !== 'true') {
-    e.preventDefault()
-    e.stopPropagation()
-    if (target.hasAttribute('data-cancel-on-escape')) cell.dispatchEvent(new CustomEvent(CANCEL_EDIT))
-    else cell.focus()
+  if (e.key === 'Escape') {
+    // A cell editor cancels at once, suggestion list open or not, as in a
+    // spreadsheet: closing only the list left the typed text to be saved on blur.
+    if (target.hasAttribute('data-cancel-on-escape')) {
+      e.preventDefault()
+      e.stopPropagation()
+      cell.dispatchEvent(new CustomEvent(CANCEL_EDIT))
+    } else if (target.getAttribute('aria-expanded') !== 'true') {
+      // A plain control (the type menu) closes its own menu first, then returns to the cell.
+      e.preventDefault()
+      e.stopPropagation()
+      cell.focus()
+    }
     return
   }
 

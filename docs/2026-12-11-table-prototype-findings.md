@@ -31,7 +31,7 @@ Only one editor exists at a time.
 | Enter / F2 | Start editing | Commit, return to the cell (picks the highlighted word) |
 | A character | Start editing with that character | Type |
 | Tab / Shift+Tab | Leave the table | Commit, edit the next / previous cell in the row. A highlighted suggestion is accepted. |
-| Escape | — | Close the list; then cancel and return to the cell |
+| Escape | — | Cancel and return to the cell, even with the list open (changed 2026-12-12: closing only the list let a click away save the typed text) |
 | Click | Start editing | — |
 | Click elsewhere | — | Commit |
 
