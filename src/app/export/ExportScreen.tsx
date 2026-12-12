@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Radio, RadioGroup, Label } from 'react-aria-components'
 import { exportTokens, renameList, type ExportOptions, type Issue, type Project } from '../../core'
 import { downloadText, slugFor } from '../files'
@@ -72,10 +72,12 @@ export function ExportScreen() {
 
         <div className={styles.status}>
           {result.ok ? (
-            <p className={styles.ready}>✓ Ready to export {analysis.tokens.size} tokens</p>
+            <p className={styles.ready}>
+              <span className="sev sev-ok" aria-hidden /> Ready to export {analysis.tokens.size} tokens
+            </p>
           ) : (
             <p className={styles.blockText}>
-              ⛔ {blocks.length} problem{blocks.length === 1 ? '' : 's'} to fix first
+              <span className="sev sev-block" aria-hidden /> {blocks.length} problem{blocks.length === 1 ? '' : 's'} to fix first
             </p>
           )}
           {analysis.placeholderCount > 0 && (
@@ -86,7 +88,7 @@ export function ExportScreen() {
           )}
           {flagged > 0 && (
             <p className={styles.flagText}>
-              ⚑ {flagged} token{flagged === 1 ? ' has' : 's have'} flags, which don't stop an export. <a href={tokensLink(undefined, 'attention')}>Show them</a>
+              <span className="sev sev-flag" aria-hidden /> {flagged} token{flagged === 1 ? ' has' : 's have'} flags, which don't stop an export. <a href={tokensLink(undefined, 'attention')}>Show them</a>
             </p>
           )}
           {renamed > 0 && (
@@ -130,9 +132,15 @@ export function ExportScreen() {
 
       <section className={styles.main} aria-label={result.ok ? 'Preview' : 'Problems'}>
         {result.ok ? (
-          <pre className={styles.json} tabIndex={0} aria-label="Token JSON preview">
-            {json}
-          </pre>
+          <div className={styles.preview}>
+            <div className={styles.previewBar}>
+              <span className={styles.fileName}>{fileName}</span>
+              <span>{json.split('\n').length - 1} lines</span>
+            </div>
+            <pre className={styles.json} tabIndex={0} aria-label="Token JSON preview">
+              <HighlightedJson json={json} />
+            </pre>
+          </div>
         ) : (
           <Problems project={project} issues={blocks} analysis={analysis} hasPathConflict={hasPathConflict} options={options} set={set} />
         )}
@@ -198,4 +206,36 @@ function Problems(props: {
       </ul>
     </div>
   )
+}
+
+const JSON_PARTS = /("(?:\\.|[^"\\])*")(\s*:)?|(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)|\b(true|false|null)\b/g
+
+/** Colors keys, strings, numbers and literals. The text itself is unchanged, so selecting and copying still works. */
+function HighlightedJson({ json }: { json: string }) {
+  const parts = useMemo(() => {
+    const out: ReactNode[] = []
+    let last = 0
+    for (const m of json.matchAll(JSON_PARTS)) {
+      const i = m.index ?? 0
+      if (i > last) out.push(json.slice(last, i))
+      if (m[1] !== undefined) {
+        const isKey = m[2] !== undefined
+        const isRef = !isKey && /^"\{.*\}"$/.test(m[1])
+        out.push(
+          <span key={i} className={isKey ? styles.jKey : isRef ? styles.jRef : styles.jString}>
+            {m[1]}
+          </span>,
+        )
+        if (isKey) out.push(m[2])
+      } else if (m[3] !== undefined) {
+        out.push(<span key={i} className={styles.jNumber}>{m[3]}</span>)
+      } else {
+        out.push(<span key={i} className={styles.jLiteral}>{m[4]}</span>)
+      }
+      last = i + m[0].length
+    }
+    out.push(json.slice(last))
+    return out
+  }, [json])
+  return <>{parts}</>
 }

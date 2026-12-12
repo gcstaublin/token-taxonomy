@@ -28,6 +28,7 @@ import {
   duplicateToken,
   indexProject,
   moveTokens,
+  NAME_SEPARATOR,
   removeTokens,
   setCellText,
   setValue,
@@ -146,11 +147,19 @@ export function TokensScreen({ params = '' }: { params?: string }) {
           </TabList>
         </Tabs>
         <div className={styles.summary}>
-          <span>{project.tokens.length} tokens</span>
-          {blocking > 0 && <span className={styles.blockText}>⛔ {blocking} blocking export</span>}
-          {flagged > 0 && <span className={styles.flagText}>⚑ {flagged} flagged</span>}
+          <span className={styles.total}>{project.tokens.length} tokens</span>
+          {blocking > 0 && (
+            <span className={`${styles.chip} ${styles.blockText}`}>
+              <span className="sev sev-block" aria-hidden /> {blocking} blocking export
+            </span>
+          )}
+          {flagged > 0 && (
+            <span className={`${styles.chip} ${styles.flagText}`}>
+              <span className="sev sev-flag" aria-hidden /> {flagged} flagged
+            </span>
+          )}
           {analysis.placeholderCount > 0 && (
-            <span className={styles.placeholderText}>
+            <span className={`${styles.chip} ${styles.placeholderText}`}>
               <span className={styles.swatch} style={{ background: 'var(--color-fill-placeholder)' }} aria-hidden /> {analysis.placeholderCount}{' '}
               placeholder{analysis.placeholderCount === 1 ? '' : 's'}
             </span>
@@ -311,7 +320,7 @@ function TokenTable(props: {
                 })}
                 <Cell className={`${styles.td} ${styles.nameCell}`} textValue={a?.name}>
                   <span className={token.deprecated ? styles.deprecated : undefined} title={typeof token.deprecated === 'string' ? `Deprecated: ${token.deprecated}` : undefined}>
-                    {a?.name || <span className={styles.faint}>—</span>}
+                    {a?.name ? <TokenName name={a.name} /> : <span className={styles.faint}>—</span>}
                   </span>
                 </Cell>
                 <Cell className={styles.td}>
@@ -452,16 +461,42 @@ function TypeSelect(props: { token: Token; suggested?: TokenType; conflict?: Tok
   )
 }
 
+/** A token name with its separators dimmed, so the words that build it stand out. */
+function TokenName({ name }: { name: string }) {
+  const parts = name.split(NAME_SEPARATOR)
+  return (
+    <>
+      {parts.map((part, i) => (
+        <span key={i}>
+          {i > 0 && <span className={styles.sep}>{NAME_SEPARATOR}</span>}
+          {part}
+        </span>
+      ))}
+    </>
+  )
+}
+
 function IssuesButton({ token, issues }: { token: Token; issues: Issue[] }) {
   const { change, project } = useProject()
-  if (!issues.length) return <span className={styles.ok} aria-label="No problems">✓</span>
+  if (!issues.length) return <span className={styles.ok} aria-label="No problems"><span className="sev sev-ok" aria-hidden /></span>
   const blocks = issues.filter((i) => i.severity === 'block')
   const flags = issues.filter((i) => i.severity === 'flag')
   const label = [blocks.length && `${blocks.length} blocking`, flags.length && `${flags.length} flagged`].filter(Boolean).join(', ')
   return (
     <DialogTrigger>
       <AriaButton className={blocks.length ? styles.blockButton : styles.flagButton} aria-label={`Problems: ${label}`}>
-        {blocks.length > 0 && `⛔ ${blocks.length}`} {flags.length > 0 && `⚑ ${flags.length}`}
+        {blocks.length > 0 && (
+          <span className={styles.sevCount}>
+            <span className="sev sev-block" aria-hidden />
+            {blocks.length}
+          </span>
+        )}
+        {flags.length > 0 && (
+          <span className={styles.sevCount}>
+            <span className="sev sev-flag" aria-hidden />
+            {flags.length}
+          </span>
+        )}
       </AriaButton>
       <Popover className={styles.popover} placement="bottom end">
         <Dialog className={styles.issuesDialog} aria-label="Problems">
@@ -472,7 +507,7 @@ function IssuesButton({ token, issues }: { token: Token; issues: Issue[] }) {
               const column = project.columns.find((c) => c.id === i.columnId)
               return (
                 <li key={n} className={i.severity === 'block' ? styles.blockText : styles.flagText}>
-                  <span>{i.severity === 'block' ? '⛔' : '⚑'}</span>
+                  <span className={`sev ${i.severity === 'block' ? 'sev-block' : 'sev-flag'}`} aria-hidden />
                   <span>
                     {i.message}
                     {unknownText && column && (
@@ -546,7 +581,7 @@ function DetailsDialog(props: { tokenId: string; analysis: Analysis; issues: Iss
             <ul className={styles.issueList}>
               {props.issues.map((i, n) => (
                 <li key={n} className={i.severity === 'block' ? styles.blockText : styles.flagText}>
-                  <span>{i.severity === 'block' ? '⛔' : '⚑'}</span>
+                  <span className={`sev ${i.severity === 'block' ? 'sev-block' : 'sev-flag'}`} aria-hidden />
                   <span>{i.message}</span>
                 </li>
               ))}
