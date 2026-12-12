@@ -11,22 +11,24 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
+  font-variant-numeric: tabular-nums;
 }
 h1, h2, h3 { margin: 0; font-weight: var(--font-weight-bold); color: var(--color-text-strong); letter-spacing: var(--letter-spacing-tight); }
 code { font-family: var(--font-family-code); font-size: var(--font-size-sm); }
 a { color: var(--color-text-accent); text-underline-offset: 3px; text-decoration-color: color-mix(in srgb, var(--color-fill-accent) 40%, transparent); }
 a:hover { text-decoration-color: currentColor; }
 strong { color: var(--color-text-strong); font-weight: var(--font-weight-bold); }
-::selection { background: color-mix(in srgb, var(--color-fill-accent) 28%, transparent); color: var(--color-text-strong); }
-:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 1px; }
+::selection { background: oklch(60% 0.15 262 / 0.35); color: var(--color-text-strong); }
+:focus-visible { outline: 1px solid var(--color-border-focus); outline-offset: 2px; }
 
-* { scrollbar-width: thin; scrollbar-color: var(--color-graphite-600) transparent; }
+* { scrollbar-width: thin; scrollbar-color: var(--color-graphite-600) transparent; caret-color: var(--color-text-accent); }
 
-/* Severity marks, used in place of emoji so they match the type. */
-.sev { display: inline-block; flex: none; width: 8px; height: 8px; vertical-align: 0.1em; }
-.sev-block { border-radius: 50%; background: var(--color-text-block); box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-text-block) 16%, transparent); }
-.sev-flag { transform: rotate(45deg) scale(0.86); border-radius: 1px; background: var(--color-text-flag); box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-text-flag) 14%, transparent); }
-.sev-ok { border-radius: 50%; background: var(--color-text-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-fill-accent) 16%, transparent); }
+/* Severity marks: small squares, one per problem area. Filled blocks, hollow flags. */
+.sev { display: inline-block; flex: none; width: 8px; height: 8px; vertical-align: 0.05em; }
+.sev-block { background: var(--color-text-block); }
+.sev-flag { width: 8px; height: 8px; border: 1.5px solid var(--color-text-flag); }
+.sev-ok { background: var(--color-fill-ok); }
+.sev-placeholder { background: var(--color-fill-placeholder); }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }

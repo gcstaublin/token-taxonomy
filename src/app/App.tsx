@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { blankProject, setProjectName } from '../core'
 import { exampleProject } from './example'
 import { downloadProject, pickProjectFile } from './files'
@@ -7,6 +7,8 @@ import { TaxonomyScreen } from './taxonomy/TaxonomyScreen'
 import { TokensScreen } from './tokens/TokensScreen'
 import { ExportScreen } from './export/ExportScreen'
 import { Button, InlineText, MenuButton, ModalDialog, useConfirm } from './ui/ui'
+import { ChevronDownIcon, Logo, RedoIcon, UndoIcon } from './ui/icons'
+import { NameLine } from './ui/NameLine'
 import styles from './App.module.css'
 
 export function App() {
@@ -44,21 +46,6 @@ function Root() {
   return project ? <Shell /> : <StartScreen />
 }
 
-/** The mark: a token's braces around a three-step ramp, a value inside a scale. */
-function Logo({ size = 22 }: { size?: number }) {
-  return (
-    <svg className={styles.logo} width={size} height={size} viewBox="0 0 24 24" aria-hidden>
-      <g fill="none" stroke="var(--color-text-muted)" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M7.5 3.5C5.9 3.5 5.3 4.3 5.3 5.8v3.4c0 1.4-.7 2.6-2.3 2.8 1.6.2 2.3 1.4 2.3 2.8v3.4c0 1.5.6 2.3 2.2 2.3" />
-        <path d="M16.5 3.5c1.6 0 2.2.8 2.2 2.3v3.4c0 1.4.7 2.6 2.3 2.8-1.6.2-2.3 1.4-2.3 2.8v3.4c0 1.5-.6 2.3-2.2 2.3" />
-      </g>
-      <rect x="8.9" y="6.2" width="6.2" height="3.2" rx="1.1" fill="var(--color-fill-accent)" />
-      <rect x="8.9" y="10.4" width="6.2" height="3.2" rx="1.1" fill="var(--color-fill-accent)" opacity="0.6" />
-      <rect x="8.9" y="14.6" width="6.2" height="3.2" rx="1.1" fill="var(--color-fill-accent)" opacity="0.3" />
-    </svg>
-  )
-}
-
 /** The start screen's picture: one token name, split into the columns that build it. */
 const SPECIMEN = [
   ['color', 'category'],
@@ -69,20 +56,11 @@ const SPECIMEN = [
 ] as const
 function Specimen() {
   return (
-    <div className={styles.specimen} aria-label="Example: color-fill-primary-bg-idle, built from category, property, variant, surface and state">
-      {SPECIMEN.map(([word, column], i) => (
-        <Fragment key={column}>
-          {i > 0 && (
-            <span className={styles.segmentSep} style={{ animationDelay: `${i * 70 - 35}ms` }} aria-hidden>
-              -
-            </span>
-          )}
-          <span className={styles.segment} style={{ animationDelay: `${i * 70}ms` }} aria-hidden>
-            <span className={styles.segmentWord}>{word}</span>
-            <span className={styles.segmentColumn}>{column}</span>
-          </span>
-        </Fragment>
-      ))}
+    <div className={styles.specimen}>
+      <NameLine
+        label="Example: color-fill-primary-bg-idle, built from category, property, variant, surface and state"
+        parts={SPECIMEN.map(([word, column]) => ({ word, column }))}
+      />
     </div>
   )
 }
@@ -99,9 +77,7 @@ function StartScreen() {
           <span className={styles.badge}>DTCG 2025.10</span>
         </div>
         <h1 className={styles.headline}>
-          Name every token
-          <br />
-          <span className={styles.headlineDim}>by rules you define.</span>
+          Name every token by rules you define.
         </h1>
         <p className={styles.lede}>Define your own naming taxonomy, name tokens with it, and export spec-valid token JSON.</p>
         <Specimen />
@@ -164,7 +140,6 @@ function Shell() {
     <div className={styles.shell}>
       <header className={styles.header}>
         <Logo />
-        <span className={styles.slash} aria-hidden>/</span>
         <InlineText
           label="Project name"
           value={project.name}
@@ -190,10 +165,12 @@ function Shell() {
         </nav>
         <div className={styles.headerActions}>
           <Button variant="quiet" size="small" onPress={undo} isDisabled={!undoLabel} aria-label={undoLabel ? `Undo ${undoLabel}` : 'Undo'}>
-            ↶ Undo
+            <UndoIcon />
+            Undo
           </Button>
           <Button variant="quiet" size="small" onPress={redo} isDisabled={!redoLabel} aria-label={redoLabel ? `Redo ${redoLabel}` : 'Redo'}>
-            ↷ Redo
+            <RedoIcon />
+            Redo
           </Button>
           <span className={saveError ? styles.saveError : styles.saved} title={saveError}>
             <span className={`sev ${saveError ? 'sev-block' : 'sev-ok'}`} aria-hidden />
@@ -210,7 +187,8 @@ function Shell() {
               { id: 'close', label: 'Close project…', onAction: startOver },
             ]}
           >
-            Project ▾
+            Project
+            <ChevronDownIcon />
           </MenuButton>
         </div>
       </header>

@@ -23,6 +23,7 @@ import {
   type ButtonProps,
   type Key,
 } from 'react-aria-components'
+import { CheckIcon, ChevronDownIcon } from './icons'
 import styles from './ui.module.css'
 
 type Variant = 'default' | 'primary' | 'quiet' | 'danger'
@@ -132,7 +133,7 @@ export function Select<T extends string>(props: {
       {props.showLabel && <Label className={styles.label}>{props.label}</Label>}
       <AriaButton className={[styles.input, styles.selectButton, props.quiet && styles.quietSelect].filter(Boolean).join(' ')}>
         <SelectValue className={styles.selectValue} />
-        <span aria-hidden className={styles.chevron}>▾</span>
+        <span aria-hidden className={styles.chevron}><ChevronDownIcon size={14} /></span>
       </AriaButton>
       <Popover className={styles.popover}>
         <ListBox className={styles.listbox}>
@@ -151,7 +152,7 @@ export function Checkbox(props: { isSelected: boolean; onChange: (v: boolean) =>
   return (
     <AriaCheckbox isSelected={props.isSelected} onChange={props.onChange} className={[styles.checkbox, props.className].filter(Boolean).join(' ')}>
       <span className={styles.box} aria-hidden>
-        {props.isSelected ? '✓' : ''}
+        {props.isSelected ? <CheckIcon /> : null}
       </span>
       {props.children}
     </AriaCheckbox>

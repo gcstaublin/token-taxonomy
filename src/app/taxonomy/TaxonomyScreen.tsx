@@ -36,6 +36,7 @@ import {
 import { useProject } from '../store'
 import { useState } from 'react'
 import { AddField, Button, Checkbox, InlineText, MenuButton, ModalDialog, Select, useConfirm } from '../ui/ui'
+import { ArrowDownIcon, ArrowUpIcon, CloseIcon, MoreIcon } from '../ui/icons'
 import styles from './TaxonomyScreen.module.css'
 
 export function TaxonomyScreen() {
@@ -173,7 +174,7 @@ function LayerCard({ layer, index, confirm }: { layer: Layer; index: number; con
             { id: 'delete', label: 'Delete layer…', danger: true, disabled: project.layers.length === 1, onAction: remove },
           ]}
         >
-          ⋯
+          <MoreIcon />
         </MenuButton>
       </header>
 
@@ -216,7 +217,7 @@ function LayerCard({ layer, index, confirm }: { layer: Layer; index: number; con
                   </td>
                   <td className={styles.rowActions}>
                     <Button size="small" variant="quiet" aria-label={`Move ${label} earlier`} isDisabled={i === 0} onPress={() => edit('Reorder columns', (p) => moveLayerColumn(p, layer.id, lc.columnId, -1))}>
-                      ↑
+                      <ArrowUpIcon />
                     </Button>
                     <Button
                       size="small"
@@ -225,10 +226,10 @@ function LayerCard({ layer, index, confirm }: { layer: Layer; index: number; con
                       isDisabled={i === layer.columns.length - 1}
                       onPress={() => edit('Reorder columns', (p) => moveLayerColumn(p, layer.id, lc.columnId, 1))}
                     >
-                      ↓
+                      <ArrowDownIcon />
                     </Button>
                     <Button size="small" variant="quiet" aria-label={`Remove ${label} from ${layer.name}`} onPress={() => edit('Remove column from layer', (p) => removeLayerColumn(p, layer.id, lc.columnId))}>
-                      ✕
+                      <CloseIcon />
                     </Button>
                   </td>
                 </tr>
@@ -312,7 +313,7 @@ function ColumnCard({ column, index, confirm }: { column: Column; index: number;
             },
           ]}
         >
-          ⋯
+          <MoreIcon />
         </MenuButton>
       </header>
       <InlineText
@@ -354,7 +355,7 @@ function ColumnCard({ column, index, confirm }: { column: Column; index: number;
                   { id: 'delete', label: 'Remove…', danger: true, onAction: () => deleteWord(w.id, w.text) },
                 ]}
               >
-                ⋯
+                <MoreIcon />
               </MenuButton>
             </li>
           )
@@ -422,7 +423,7 @@ function TypeRules() {
                 />
                 {rule.when.length > 1 && (
                   <Button size="small" variant="quiet" aria-label="Remove condition" onPress={() => editRule(rule, rule.when.filter((_, j) => j !== i))}>
-                    ✕
+                    <CloseIcon />
                   </Button>
                 )}
               </span>
@@ -433,7 +434,7 @@ function TypeRules() {
               + and
             </Button>
           )}
-          <span className={styles.ruleWord}>→</span>
+          <span className={styles.ruleWord}>gives</span>
           <Select<TokenType> label="Type" value={rule.type} options={typeOptions} onChange={(type) => change('Edit type rule', (p) => updateTypeRule(p, rule.id, { type }))} />
           {rule.when.some((c) => !c.wordId) && <span className={styles.flag}>Pick a word to finish this rule</span>}
           <Button size="small" variant="quiet" aria-label="Delete rule" className={styles.ruleDelete} onPress={() => change('Delete type rule', (p) => removeTypeRule(p, rule.id))}>

@@ -1,0 +1,17 @@
+.line { display: flex; flex-wrap: wrap; margin: 0; padding: 0 0 0 1px; list-style: none; }
+.block {
+  display: flex; flex-direction: column; gap: var(--space-3);
+  padding: 9px var(--space-5) 8px;
+  margin: 0 0 -1px -1px;
+  border: 1px solid var(--color-border-default);
+  background: var(--color-bg-raised);
+  min-width: 72px;
+}
+.word {
+  font-family: var(--font-family-code); font-size: var(--font-size-name); font-weight: var(--font-weight-medium);
+  line-height: 1.1; letter-spacing: var(--letter-spacing-name); color: var(--color-text-strong); white-space: nowrap;
+}
+.column { display: flex; align-items: center; gap: var(--space-3); font-size: var(--font-size-xs); color: var(--color-text-muted); white-space: nowrap; }
+.flag { display: inline-flex; align-items: center; gap: var(--space-2); color: var(--color-text-flag); }
+.empty { background: transparent; }
+.empty .word { color: var(--color-text-ghost); }

@@ -117,6 +117,50 @@ export function addWord(
   }
 }
 
+/** Tokens whose cell in a column holds this unknown text. */
+export function unknownWordUsers(p: Project, columnId: string, text: string): Token[] {
+  const t = norm(text)
+  return p.tokens.filter((tok) => {
+    const cell = tok.cells[columnId]
+    return !!cell && 'unknown' in cell && norm(cell.unknown) === t
+  })
+}
+
+/** Replace an unknown word with an existing word, in every token that uses it. */
+export function replaceUnknownWord(p: Project, columnId: string, text: string, wordId: string): Project {
+  const users = new Set(unknownWordUsers(p, columnId, text).map((t) => t.id))
+  if (!users.size) return p
+  return {
+    ...p,
+    tokens: p.tokens.map((tok) => (users.has(tok.id) ? { ...tok, cells: { ...tok.cells, [columnId]: { wordId } } } : tok)),
+  }
+}
+
+/**
+ * Move an unknown word to another column, in every token that uses it and has
+ * that column empty. It becomes a known word there if the column has it.
+ * Tokens whose target cell is already filled are left alone.
+ */
+export function moveUnknownWord(p: Project, fromColumnId: string, toColumnId: string, text: string): { project: Project; moved: number; skipped: number } {
+  const users = unknownWordUsers(p, fromColumnId, text)
+  const movable = new Set(users.filter((t) => t.cells[toColumnId] === undefined).map((t) => t.id))
+  if (!movable.size || fromColumnId === toColumnId) return { project: p, moved: 0, skipped: users.length }
+  const word = findWord(p, toColumnId, text)
+  const cell: Cell = word ? { wordId: word.id } : { unknown: norm(text) }
+  return {
+    moved: movable.size,
+    skipped: users.length - movable.size,
+    project: {
+      ...p,
+      tokens: p.tokens.map((tok) => {
+        if (!movable.has(tok.id)) return tok
+        const { [fromColumnId]: _moved, ...rest } = tok.cells
+        return { ...tok, cells: { ...rest, [toColumnId]: cell } }
+      }),
+    },
+  }
+}
+
 /** Renaming a word renames every token that uses it, because cells hold the ID. */
 export function renameWord(p: Project, columnId: string, wordId: string, text: string): Project {
   const t = norm(text)

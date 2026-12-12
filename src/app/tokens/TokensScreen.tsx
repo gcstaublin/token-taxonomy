@@ -47,6 +47,8 @@ import { Button, Checkbox, InlineText, MenuButton, ModalDialog, Select, useConfi
 import { EditableCell, TextEditor, type Suggestion } from './cells'
 import { onGridKeyDownCapture } from './editKeys'
 import { formatValue, parseValueText } from './valueText'
+import { NameBar } from './NameBar'
+import { GripIcon, MoreIcon, PlusIcon } from '../ui/icons'
 import styles from './TokensScreen.module.css'
 
 export type Filter = 'all' | 'attention' | 'blocking' | 'placeholders'
@@ -78,6 +80,7 @@ export function TokensScreen({ params = '' }: { params?: string }) {
   const [layerId, setLayerId] = useState(query.get('layer') ?? project.layers[0]!.id)
   const [filter, setFilter] = useState<Filter>(FILTERS.some((f) => f.id === query.get('filter')) ? (query.get('filter') as Filter) : 'all')
   const [detailsFor, setDetailsFor] = useState<string>()
+  const [selectedId, setSelectedId] = useState<string>()
   const [confirm, confirmDialog] = useConfirm()
 
   const layer = project.layers.find((l) => l.id === layerId) ?? project.layers[0]!
@@ -133,6 +136,17 @@ export function TokensScreen({ params = '' }: { params?: string }) {
 
   return (
     <div className={styles.screen}>
+      {layer.columns.length > 0 && (
+        <NameBar
+          project={project}
+          layer={layer}
+          analysis={analysis}
+          issues={issues}
+          tokenId={selectedId}
+          rowNumber={layerTokens.findIndex((t) => t.id === selectedId) + 1}
+          rowCount={layerTokens.length}
+        />
+      )}
       <div className={styles.toolbar}>
         <Tabs selectedKey={layer.id} onSelectionChange={(k) => setLayerId(String(k))}>
           <TabList aria-label="Layers" className={styles.tabs}>
@@ -149,18 +163,18 @@ export function TokensScreen({ params = '' }: { params?: string }) {
         <div className={styles.summary}>
           <span className={styles.total}>{project.tokens.length} tokens</span>
           {blocking > 0 && (
-            <span className={`${styles.chip} ${styles.blockText}`}>
+            <span className={styles.chip}>
               <span className="sev sev-block" aria-hidden /> {blocking} blocking export
             </span>
           )}
           {flagged > 0 && (
-            <span className={`${styles.chip} ${styles.flagText}`}>
+            <span className={styles.chip}>
               <span className="sev sev-flag" aria-hidden /> {flagged} flagged
             </span>
           )}
           {analysis.placeholderCount > 0 && (
-            <span className={`${styles.chip} ${styles.placeholderText}`}>
-              <span className={styles.swatch} style={{ background: 'var(--color-fill-placeholder)' }} aria-hidden /> {analysis.placeholderCount}{' '}
+            <span className={styles.chip}>
+              <span className="sev sev-placeholder" aria-hidden /> {analysis.placeholderCount}{' '}
               placeholder{analysis.placeholderCount === 1 ? '' : 's'}
             </span>
           )}
@@ -187,10 +201,15 @@ export function TokensScreen({ params = '' }: { params?: string }) {
             issues={issues}
             onDetails={setDetailsFor}
             onDelete={deleteToken}
+            onSelect={setSelectedId}
+            selectedId={selectedId}
             filtered={filter !== 'all'}
           />
           <div className={styles.below}>
-            <Button onPress={() => change('Add token', (p) => addToken(p, layer.id, layerTokens.at(-1)?.id).project)}>+ Add token</Button>
+            <Button variant="quiet" onPress={() => change('Add token', (p) => addToken(p, layer.id, layerTokens.at(-1)?.id).project)}>
+              <PlusIcon />
+              Add token
+            </Button>
             {filter !== 'all' && rows.length < layerTokens.length && (
               <span className={styles.muted}>
                 Showing {rows.length} of {layerTokens.length}.{' '}
@@ -219,6 +238,8 @@ function TokenTable(props: {
   issues: Map<string, Issue[]>
   onDetails: (id: string) => void
   onDelete: (id: string) => void
+  onSelect: (id: string) => void
+  selectedId?: string
   filtered: boolean
 }) {
   const { project, layer, analysis } = props
@@ -238,7 +259,14 @@ function TokenTable(props: {
   const idForName = (name: string) => [...analysis.tokens.values()].find((t) => t.name === name)?.token.id
 
   return (
-    <div className={styles.tableWrap} onKeyDownCapture={onGridKeyDownCapture}>
+    <div
+      className={styles.tableWrap}
+      onKeyDownCapture={onGridKeyDownCapture}
+      onFocus={(e) => {
+        const id = (e.target as HTMLElement).closest<HTMLElement>('[data-token-id]')?.dataset.tokenId
+        if (id) props.onSelect(id)
+      }}
+    >
       <Table aria-label={`${layer.name} tokens`} className={styles.table} dragAndDropHooks={dragAndDropHooks} keyboardNavigationBehavior="tab">
         <TableHeader>
           <Column className={styles.th}>
@@ -257,9 +285,7 @@ function TokenTable(props: {
           <Column className={styles.th}>Value</Column>
           <Column className={styles.th}>Description</Column>
           <Column className={styles.th}>Status</Column>
-          <Column className={styles.th}>
-            <span className={styles.srOnly}>Problems</span>
-          </Column>
+          <Column className={styles.th}>Problems</Column>
           <Column className={styles.th}>
             <span className={styles.srOnly}>Actions</span>
           </Column>
@@ -272,15 +298,19 @@ function TokenTable(props: {
           {props.rows.map((token) => {
             const a = analysis.tokens.get(token.id)
             const rowIssues = props.issues.get(token.id) ?? []
-            const blocked = rowIssues.some((i) => i.severity === 'block')
             const type = a?.type.type
             const value = token.values[DEFAULT_MODE]
             const valueText = formatValue(value, nameForId)
             return (
-              <Row key={token.id} id={token.id} className={[styles.row, blocked && styles.blocked].filter(Boolean).join(' ')}>
+              <Row
+                key={token.id}
+                id={token.id}
+                data-token-id={token.id}
+                className={[styles.row, props.selectedId === token.id && styles.selected].filter(Boolean).join(' ')}
+              >
                 <Cell className={styles.td}>
                   <AriaButton slot="drag" className={styles.drag} aria-label="Drag to reorder">
-                    ⠿
+                    <GripIcon />
                   </AriaButton>
                 </Cell>
                 {columns.map((c) => {
@@ -292,17 +322,6 @@ function TokenTable(props: {
                       <EditableCell
                         label={c.column.label}
                         display={<span className={unknown ? styles.unknown : undefined}>{text}</span>}
-                        trailing={
-                          unknown && (
-                            <AriaButton
-                              className={styles.addWord}
-                              aria-label={`Add "${text}" to ${c.column.label}`}
-                              onPress={() => change(`Add word "${text}"`, (p) => addWord(p, c.columnId, text).project)}
-                            >
-                              +
-                            </AriaButton>
-                          )
-                        }
                         editor={(done, char, cancelled) => (
                           <TextEditor
                             label={c.column.label}
@@ -333,7 +352,11 @@ function TokenTable(props: {
                 <Cell className={styles.td} textValue={valueText}>
                   <EditableCell
                     label="Value"
-                    display={<ValueDisplay token={token} type={type} text={valueText} />}
+                    display={
+                      <span className={rowIssues.some((i) => VALUE_PROBLEMS.has(i.code)) ? styles.badValue : undefined}>
+                        <ValueDisplay token={token} type={type} text={valueText} />
+                      </span>
+                    }
                     editor={(done, char, cancelled) => (
                       <TextEditor
                         label="Value"
@@ -390,7 +413,7 @@ function TokenTable(props: {
                       { id: 'delete', label: 'Delete', danger: true, onAction: () => props.onDelete(token.id) },
                     ]}
                   >
-                    ⋯
+                    <MoreIcon />
                   </MenuButton>
                 </Cell>
               </Row>
@@ -401,6 +424,9 @@ function TokenTable(props: {
     </div>
   )
 }
+
+/** Problems that live in the value cell, marked there with a red underline. */
+const VALUE_PROBLEMS = new Set<Issue['code']>(['invalid-value', 'alias-missing', 'alias-circular', 'alias-type-mismatch', 'reference-missing'])
 
 function withOptional<T extends object, K extends keyof T>(obj: T, key: K, text: string): T {
   const next = { ...obj }
@@ -424,7 +450,7 @@ function ValueDisplay({ token, type, text }: { token: Token; type?: TokenType; t
   if (!value || value.kind === 'placeholder') {
     return (
       <span className={styles.placeholderValue}>
-        {type && <span className={styles.swatch} style={{ background: 'var(--color-fill-placeholder)' }} aria-hidden />}
+
         {type ? `placeholder.${type}` : 'needs a type'}
       </span>
     )
@@ -478,23 +504,25 @@ function TokenName({ name }: { name: string }) {
 
 function IssuesButton({ token, issues }: { token: Token; issues: Issue[] }) {
   const { change, project } = useProject()
-  if (!issues.length) return <span className={styles.ok} aria-label="No problems"><span className="sev sev-ok" aria-hidden /></span>
+  if (!issues.length) return <span className={styles.srOnly}>No problems</span>
   const blocks = issues.filter((i) => i.severity === 'block')
-  const flags = issues.filter((i) => i.severity === 'flag')
+  // A placeholder already shows in its value cell, so it isn't counted here.
+  const flags = issues.filter((i) => i.severity === 'flag' && i.code !== 'placeholder')
+  if (!blocks.length && !flags.length) return <span className={styles.srOnly}>No problems</span>
   const label = [blocks.length && `${blocks.length} blocking`, flags.length && `${flags.length} flagged`].filter(Boolean).join(', ')
   return (
     <DialogTrigger>
-      <AriaButton className={blocks.length ? styles.blockButton : styles.flagButton} aria-label={`Problems: ${label}`}>
+      <AriaButton className={styles.issuesButton} aria-label={`Problems: ${label}`}>
         {blocks.length > 0 && (
           <span className={styles.sevCount}>
             <span className="sev sev-block" aria-hidden />
-            {blocks.length}
+            {blocks.length} blocking
           </span>
         )}
         {flags.length > 0 && (
           <span className={styles.sevCount}>
             <span className="sev sev-flag" aria-hidden />
-            {flags.length}
+            {flags.length} flagged
           </span>
         )}
       </AriaButton>
@@ -506,7 +534,7 @@ function IssuesButton({ token, issues }: { token: Token; issues: Issue[] }) {
               const unknownText = i.code === 'unknown-word' && cell && 'unknown' in cell ? cell.unknown : undefined
               const column = project.columns.find((c) => c.id === i.columnId)
               return (
-                <li key={n} className={i.severity === 'block' ? styles.blockText : styles.flagText}>
+                <li key={n}>
                   <span className={`sev ${i.severity === 'block' ? 'sev-block' : 'sev-flag'}`} aria-hidden />
                   <span>
                     {i.message}
@@ -580,7 +608,7 @@ function DetailsDialog(props: { tokenId: string; analysis: Analysis; issues: Iss
             <h3 className={styles.detailHeading}>Problems</h3>
             <ul className={styles.issueList}>
               {props.issues.map((i, n) => (
-                <li key={n} className={i.severity === 'block' ? styles.blockText : styles.flagText}>
+                <li key={n}>
                   <span className={`sev ${i.severity === 'block' ? 'sev-block' : 'sev-flag'}`} aria-hidden />
                   <span>{i.message}</span>
                 </li>

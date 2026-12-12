@@ -1,0 +1,271 @@
+// The name bar above the token table: the selected row's name set word by
+// word, read-only, with what doesn't fit the taxonomy. Unknown words can be
+// resolved together from here.
+
+import { useState } from 'react'
+import { Dialog, DialogTrigger, Heading, Popover, Radio, RadioGroup } from 'react-aria-components'
+import {
+  addWord,
+  indexProject,
+  moveUnknownWord,
+  replaceUnknownWord,
+  unknownWordUsers,
+  type Analysis,
+  type Issue,
+  type Layer,
+  type Project,
+} from '../../core'
+import { useProject } from '../store'
+import { ChevronDownIcon, ChevronUpIcon, CloseIcon } from '../ui/icons'
+import { NameLine, type NamePart } from '../ui/NameLine'
+import { Button, Select } from '../ui/ui'
+import styles from './NameBar.module.css'
+
+type Unknown = { columnId: string; label: string; text: string }
+
+function unknownWords(project: Project, layer: Layer, tokenId: string): Unknown[] {
+  const token = project.tokens.find((t) => t.id === tokenId)
+  if (!token) return []
+  const out: Unknown[] = []
+  for (const lc of layer.columns) {
+    const cell = token.cells[lc.columnId]
+    if (cell && 'unknown' in cell && cell.unknown.trim()) {
+      const label = project.columns.find((c) => c.id === lc.columnId)?.label ?? lc.columnId
+      out.push({ columnId: lc.columnId, label, text: cell.unknown })
+    }
+  }
+  return out
+}
+
+export function NameBar(props: { project: Project; layer: Layer; analysis: Analysis; issues: Map<string, Issue[]>; tokenId?: string; rowNumber?: number; rowCount: number }) {
+  const { project, layer, analysis } = props
+  const index = indexProject(project)
+  const columns = layer.columns.filter((lc) => !lc.hidden)
+  const token = props.tokenId ? project.tokens.find((t) => t.id === props.tokenId && t.layerId === layer.id) : undefined
+
+  if (!token) {
+    return (
+      <section className={styles.bar} aria-label="Selected token">
+        <div className={styles.top}>
+          <span className={styles.none}>No row selected</span>
+          <span>{layer.name} names are built from these columns, in this order</span>
+        </div>
+        <div className={styles.body}>
+          <NameLine parts={columns.map((lc) => ({ column: index.columns.get(lc.columnId)?.label ?? lc.columnId }))} />
+          <p className={styles.note}>Select a row to see its name word by word, with anything that doesn't fit the taxonomy.</p>
+        </div>
+      </section>
+    )
+  }
+
+  const a = analysis.tokens.get(token.id)
+  const parts: NamePart[] = []
+  if (layer.includeInName && layer.name) parts.push({ word: layer.name, column: 'layer' })
+  for (const lc of columns) {
+    const cell = token.cells[lc.columnId]
+    if (!cell) continue
+    const column = index.columns.get(lc.columnId)
+    const word = 'unknown' in cell ? cell.unknown : column?.words.find((w) => w.id === cell.wordId)?.text
+    parts.push({ word, column: column?.label ?? lc.columnId, flagged: 'unknown' in cell })
+  }
+  const unknown = unknownWords(project, layer, token.id)
+  const rowIssues = props.issues.get(token.id) ?? []
+  const others = rowIssues.filter((i) => i.code !== 'unknown-word' && i.code !== 'placeholder')
+
+  return (
+    <section className={styles.bar} aria-label="Selected token">
+      <div className={styles.top}>
+        <code className={styles.name}>{a?.name || '(no name yet)'}</code>
+        <span>
+          {layer.name} · row {props.rowNumber} of {props.rowCount}
+          {a?.type.type && ` · ${a.type.type}${a.type.source === 'rule' ? ', from rules' : ''}`}
+        </span>
+      </div>
+      <div className={styles.body}>
+        {parts.length ? <NameLine parts={parts} label={a?.name} /> : <p className={styles.note}>This token has no words yet.</p>}
+        {(unknown.length > 0 || others.length > 0) && (
+          <div className={styles.side}>
+            {others.map((i, n) => (
+              <p key={n} className={styles.issue}>
+                <span className={`sev ${i.severity === 'block' ? 'sev-block' : 'sev-flag'}`} aria-hidden />
+                {i.message}
+              </p>
+            ))}
+            {unknown.length > 0 && (
+              <>
+                <p className={styles.note}>
+                  {unknown.length === 1
+                    ? `"${unknown[0]!.text}" isn't a ${unknown[0]!.label} word yet.`
+                    : `${unknown.length} words in this name aren't in the taxonomy yet.`}{' '}
+                  Flags don't stop an export.
+                </p>
+                <ResolveButton project={project} layer={layer} unknown={unknown} tokenName={a?.name ?? ''} />
+              </>
+            )}
+          </div>
+        )}
+      </div>
+    </section>
+  )
+}
+
+/** A rough closeness, so a likely typo's intended word comes first. */
+function distance(a: string, b: string) {
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array<number>(b.length).fill(0)])
+  for (let j = 1; j <= b.length; j++) d[0]![j] = j
+  for (let i = 1; i <= a.length; i++)
+    for (let j = 1; j <= b.length; j++)
+      d[i]![j] = Math.min(d[i - 1]![j]! + 1, d[i]![j - 1]! + 1, d[i - 1]![j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1))
+  return d[a.length]![b.length]!
+}
+
+type Choice = { kind: 'add' } | { kind: 'replace'; wordId?: string } | { kind: 'move'; columnId?: string }
+
+function ResolveButton(props: { project: Project; layer: Layer; unknown: Unknown[]; tokenName: string }) {
+  const [open, setOpen] = useState(false)
+  const label = props.unknown.length === 1 ? `Resolve "${props.unknown[0]!.text}"` : `Resolve ${props.unknown.length} words`
+  return (
+    <DialogTrigger isOpen={open} onOpenChange={setOpen}>
+      <Button size="small">
+        {label}
+        {open ? <ChevronUpIcon /> : <ChevronDownIcon />}
+      </Button>
+      <Popover className={styles.popover} placement="bottom start" offset={6}>
+        <Dialog className={styles.dialog} aria-label={label}>
+          {({ close }) => <ResolveList {...props} close={close} />}
+        </Dialog>
+      </Popover>
+    </DialogTrigger>
+  )
+}
+
+function ResolveList(props: { project: Project; layer: Layer; unknown: Unknown[]; tokenName: string; close: () => void }) {
+  const { project, layer, unknown } = props
+  const { change } = useProject()
+  const key = (u: Unknown) => `${u.columnId}:${u.text}`
+  const [choices, setChoices] = useState<Record<string, Choice>>(() => Object.fromEntries(unknown.map((u) => [key(u), { kind: 'add' } as Choice])))
+  const [openKey, setOpenKey] = useState(key(unknown[0]!))
+
+  const ready = (c: Choice) => c.kind === 'add' || (c.kind === 'replace' && !!c.wordId) || (c.kind === 'move' && !!c.columnId)
+  const readyCount = unknown.filter((u) => ready(choices[key(u)]!)).length
+  const affected = new Set(unknown.flatMap((u) => unknownWordUsers(project, u.columnId, u.text).map((t) => t.id)))
+
+  const apply = () => {
+    change(readyCount === 1 ? 'Resolve a word' : `Resolve ${readyCount} words`, (p) => {
+      let next = p
+      for (const u of unknown) {
+        const c = choices[key(u)]!
+        if (c.kind === 'add') next = addWord(next, u.columnId, u.text).project
+        else if (c.kind === 'replace' && c.wordId) next = replaceUnknownWord(next, u.columnId, u.text, c.wordId)
+        else if (c.kind === 'move' && c.columnId) next = moveUnknownWord(next, u.columnId, c.columnId, u.text).project
+      }
+      return next
+    })
+    props.close()
+  }
+
+  const summary = (u: Unknown, c: Choice) => {
+    if (c.kind === 'add') return `Add to ${u.label}`
+    if (c.kind === 'replace') {
+      const w = project.columns.find((col) => col.id === u.columnId)?.words.find((x) => x.id === c.wordId)
+      return w ? `Replace with ${w.text}` : 'Pick a word'
+    }
+    const col = project.columns.find((x) => x.id === c.columnId)
+    return col ? `Move to ${col.label}` : 'Pick a column'
+  }
+
+  return (
+    <div className={styles.resolve}>
+      <div className={styles.head}>
+        <div>
+          <Heading slot="title" className={styles.title}>
+            {unknown.length === 1 ? `Resolve "${unknown[0]!.text}"` : `Resolve ${unknown.length} words`}
+          </Heading>
+          <p className={styles.sub}>
+            In <code>{props.tokenName}</code>. Each choice applies to every token using the word.
+          </p>
+        </div>
+        <Button variant="quiet" size="small" aria-label="Close" onPress={props.close}>
+          <CloseIcon />
+        </Button>
+      </div>
+      {unknown.map((u) => {
+        const k = key(u)
+        const c = choices[k]!
+        const users = unknownWordUsers(project, u.columnId, u.text).length
+        const words = [...(project.columns.find((col) => col.id === u.columnId)?.words ?? [])].sort((x, y) => distance(u.text, x.text) - distance(u.text, y.text))
+        const targets = layer.columns.filter((lc) => lc.columnId !== u.columnId).map((lc) => project.columns.find((col) => col.id === lc.columnId)!).filter(Boolean)
+        const isOpen = openKey === k
+        const set = (next: Choice) => setChoices((all) => ({ ...all, [k]: next }))
+        return (
+          <div key={k} className={[styles.word, isOpen && styles.open].filter(Boolean).join(' ')}>
+            <button type="button" className={styles.wordHead} aria-expanded={isOpen} onClick={() => setOpenKey(isOpen ? '' : k)}>
+              <code>{u.text}</code>
+              <span className={styles.meta}>
+                {u.label} · used by {users} token{users === 1 ? '' : 's'}
+              </span>
+              <span className={styles.choice}>{summary(u, c)}</span>
+              {isOpen ? <ChevronUpIcon /> : <ChevronDownIcon />}
+            </button>
+            {isOpen && (
+              <RadioGroup
+                aria-label={`What to do with "${u.text}"`}
+                className={styles.options}
+                value={c.kind}
+                onChange={(v) =>
+                  set(v === 'add' ? { kind: 'add' } : v === 'replace' ? { kind: 'replace', wordId: words[0]?.id } : { kind: 'move', columnId: undefined })
+                }
+              >
+                <Radio value="add" className={styles.radio}>
+                  <span className={styles.dot} aria-hidden />
+                  Add to {u.label}
+                </Radio>
+                <div className={styles.optionRow}>
+                  <Radio value="replace" className={styles.radio} isDisabled={!words.length}>
+                    <span className={styles.dot} aria-hidden />
+                    Replace with
+                  </Radio>
+                  {words.length > 0 ? (
+                    <Select
+                      label={`Replace "${u.text}" with`}
+                      value={c.kind === 'replace' ? (c.wordId ?? null) : null}
+                      placeholder="choose a word"
+                      options={words.map((w, i) => ({ id: w.id, textValue: w.text, label: <span className={styles.wordOption}><code>{w.text}</code>{i === 0 && <span className={styles.hint}>closest</span>}</span> }))}
+                      onChange={(wordId) => set({ kind: 'replace', wordId })}
+                    />
+                  ) : (
+                    <span className={styles.hint}>{u.label} has no words yet</span>
+                  )}
+                </div>
+                <div className={styles.optionRow}>
+                  <Radio value="move" className={styles.radio} isDisabled={!targets.length}>
+                    <span className={styles.dot} aria-hidden />
+                    Move to column
+                  </Radio>
+                  {targets.length > 0 && (
+                    <Select
+                      label={`Move "${u.text}" to`}
+                      value={c.kind === 'move' ? (c.columnId ?? null) : null}
+                      placeholder="choose"
+                      options={targets.map((col) => ({ id: col.id, label: col.label }))}
+                      onChange={(columnId) => set({ kind: 'move', columnId })}
+                    />
+                  )}
+                </div>
+              </RadioGroup>
+            )}
+          </div>
+        )
+      })}
+      <div className={styles.foot}>
+        <span className={styles.hint}>
+          Changes {affected.size} token{affected.size === 1 ? '' : 's'} · undo anytime
+        </span>
+        <Button onPress={props.close}>Cancel</Button>
+        <Button variant="primary" isDisabled={!readyCount} onPress={apply}>
+          {readyCount === 1 ? 'Apply 1 change' : `Apply ${readyCount} changes`}
+        </Button>
+      </div>
+    </div>
+  )
+}

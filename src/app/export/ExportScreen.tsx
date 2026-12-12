@@ -5,6 +5,7 @@ import { downloadText, slugFor } from '../files'
 import { useProject } from '../store'
 import { tokensLink } from '../tokens/TokensScreen'
 import { Button, Checkbox } from '../ui/ui'
+import { CopyIcon, DownloadIcon } from '../ui/icons'
 import styles from './ExportScreen.module.css'
 
 const OPTIONS_KEY = 'token-taxonomy:export-options'
@@ -82,7 +83,7 @@ export function ExportScreen() {
           )}
           {analysis.placeholderCount > 0 && (
             <p className={styles.placeholderText}>
-              <span className={styles.swatch} aria-hidden /> {analysis.placeholderCount} token{analysis.placeholderCount === 1 ? ' uses' : 's use'} a placeholder value.{' '}
+              <span className="sev sev-placeholder" aria-hidden /> {analysis.placeholderCount} token{analysis.placeholderCount === 1 ? ' uses' : 's use'} a placeholder value.{' '}
               <a href={tokensLink(undefined, 'placeholders')}>Show them</a>
             </p>
           )}
@@ -107,7 +108,8 @@ export function ExportScreen() {
               recordExport(`Downloaded ${fileName}`)
             }}
           >
-            Download {fileName}
+            <DownloadIcon />
+            Download
           </Button>
           <Button
             isDisabled={!result.ok}
@@ -120,6 +122,7 @@ export function ExportScreen() {
               }
             }}
           >
+            <CopyIcon />
             Copy JSON
           </Button>
         </div>
@@ -221,8 +224,9 @@ function HighlightedJson({ json }: { json: string }) {
       if (m[1] !== undefined) {
         const isKey = m[2] !== undefined
         const isRef = !isKey && /^"\{.*\}"$/.test(m[1])
+        const isPlaceholder = isRef && m[1].startsWith('"{placeholder')
         out.push(
-          <span key={i} className={isKey ? styles.jKey : isRef ? styles.jRef : styles.jString}>
+          <span key={i} className={isKey ? styles.jKey : isPlaceholder ? styles.jPlaceholder : isRef ? styles.jRef : styles.jString}>
             {m[1]}
           </span>,
         )
