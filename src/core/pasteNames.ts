@@ -95,8 +95,18 @@ const LONGER = 1 // per extra part in one known word, so the longest match wins
 const UNKNOWN = -1 // a word the column doesn't have
 const DROP = -20 // a word with nowhere to go
 
-/** Match pasted names to a layer's columns. */
-export function matchNames(project: Project, layerId: string, names: string[], choices: WordChoices = {}): NameMatch[] {
+/**
+ * Match pasted names to a layer's columns. `known`, when given for a name,
+ * already says which word goes in which column (by column ID), as this tool's
+ * own export data does; those names skip matching.
+ */
+export function matchNames(
+  project: Project,
+  layerId: string,
+  names: string[],
+  choices: WordChoices = {},
+  known: (Record<string, string> | undefined)[] = [],
+): NameMatch[] {
   const layer = project.layers.find((l) => l.id === layerId)
   if (!layer) return []
   const columns = layer.columns.filter((lc) => !lc.hidden).map((lc) => lc.columnId)
@@ -106,10 +116,10 @@ export function matchNames(project: Project, layerId: string, names: string[], c
   const existing = new Set(project.tokens.map((t) => tokenName(project, t, index)))
   const seen = new Set<string>()
 
-  return names.map((input) => {
-    const parts = stripPrefix(splitName(input), prefix)
-    const { cells, dropped } = align(parts, columns, lexicon)
-    const unclear = findUnclear(cells, columns)
+  return names.map((input, i) => {
+    const given = known[i]
+    const { cells, dropped } = given ? place(given, columns, lexicon) : align(stripPrefix(splitName(input), prefix), columns, lexicon)
+    const unclear = given ? {} : findUnclear(cells, columns)
     const name = [...prefix, ...cells.map((c) => c.text)].join(NAME_SEPARATOR)
     const duplicate = seen.has(name)
     seen.add(name)
@@ -208,6 +218,21 @@ function align(parts: string[], columns: string[], lexicon: Map<string, Map<stri
     else break
     i += step.take
   }
+  return { cells, dropped }
+}
+
+/** Cells for words whose columns are already known. Words in columns the layer doesn't show are dropped. */
+function place(given: Record<string, string>, columns: string[], lexicon: Map<string, Map<string, Entry>>): { cells: MatchedCell[]; dropped: string[] } {
+  const cells: MatchedCell[] = []
+  for (const columnId of columns) {
+    const pasted = given[columnId]?.trim()
+    if (!pasted) continue
+    const e = lexicon.get(columnId)!.get(wordKey(pasted))
+    cells.push(e ? { columnId, text: e.text || pasted, kind: e.kind, wordId: e.wordId, pasted } : { columnId, text: pasted, kind: 'unknown', pasted })
+  }
+  const dropped = Object.entries(given)
+    .filter(([id, text]) => !columns.includes(id) && text.trim())
+    .map(([, text]) => text)
   return { cells, dropped }
 }
 

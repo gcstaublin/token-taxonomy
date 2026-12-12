@@ -28,6 +28,7 @@ import {
   duplicateToken,
   indexProject,
   moveTokens,
+  colorText,
   NAME_SEPARATOR,
   removeTokens,
   setCellText,
@@ -214,7 +215,7 @@ export function TokensScreen({ params = '' }: { params?: string }) {
             </Button>
             <Button variant="quiet" onPress={() => setPasting(true)}>
               <PasteIcon />
-              Paste names…
+              Paste tokens…
             </Button>
             {filter !== 'all' && rows.length < layerTokens.length && (
               <span className={styles.muted}>
@@ -472,7 +473,7 @@ function ValueDisplay({ token, type, text }: { token: Token; type?: TokenType; t
       </span>
     )
   }
-  const swatch = type === 'color' && /^#[0-9a-f]{6}$/i.test(text) ? text : undefined
+  const swatch = type === 'color' && value.kind === 'literal' ? colorText(value.value) : undefined
   return (
     <span className={styles.value}>
       {swatch && <span className={styles.swatch} style={{ background: swatch }} aria-hidden />}

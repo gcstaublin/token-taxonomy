@@ -44,7 +44,7 @@
 .unclear { display: inline-flex; align-items: center; gap: var(--space-2); color: var(--color-text-flag); }
 
 .names { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--color-border-subtle); }
-.name { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-4); min-height: 34px; padding: 0 var(--space-2); border-bottom: 1px solid var(--color-border-subtle); }
+.name { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: var(--space-4); min-height: 34px; padding: 0 var(--space-2); border-bottom: 1px solid var(--color-border-subtle); }
 .left .nameLine { color: var(--color-text-faint); }
 .nameLine { font-family: var(--font-family-code); color: var(--color-text-strong); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sep { color: var(--color-text-faint); }
@@ -59,3 +59,11 @@
 .srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .wordRow :global(.react-aria-Select), .wordRow > div { min-width: 0; }
 .wordRow button { width: 100%; }
+.value { display: inline-flex; align-items: baseline; gap: var(--space-3); max-width: 260px; overflow: hidden; white-space: nowrap; font-family: var(--font-family-code); font-size: var(--font-size-sm); color: var(--color-text-default); }
+.value > span:last-child { overflow: hidden; text-overflow: ellipsis; }
+.type { color: var(--color-text-faint); font-family: var(--font-family-ui); }
+.faint { color: var(--color-text-placeholder); }
+.error { color: var(--color-text-block); display: inline-flex; align-items: center; gap: var(--space-3); min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.notes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-3); }
+.notes li { display: flex; align-items: baseline; gap: var(--space-3); color: var(--color-text-default); }
+.notes code { color: var(--color-text-strong); }
