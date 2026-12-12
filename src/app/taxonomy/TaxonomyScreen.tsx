@@ -4,6 +4,7 @@ import {
   addLayerColumn,
   addTypeRule,
   addWord,
+  columnGroups,
   copyLayer,
   findWord,
   layersUsingColumn,
@@ -163,6 +164,7 @@ function LayerCard({ layer, index, confirm }: { layer: Layer; index: number; con
   const tokenCount = project.tokens.filter((t) => t.layerId === layer.id).length
   const example = exampleName(project, layer)
   const unused = project.columns.filter((c) => !layer.columns.some((lc) => lc.columnId === c.id))
+  const groups = columnGroups(layer.columns)
   const edit = (label: string, fn: (p: Project) => Project) => change(label, fn)
 
   const remove = async () => {
@@ -213,10 +215,12 @@ function LayerCard({ layer, index, confirm }: { layer: Layer; index: number; con
       </Checkbox>
 
       {layer.columns.length > 0 ? (
-        <table className={styles.layerColumns}>
+        <>
+          <table className={styles.layerColumns}>
           <thead>
             <tr>
               <th>Column, in name order</th>
+              <th>Group</th>
               <th>Required</th>
               <th>Hidden</th>
               <th>
@@ -228,9 +232,19 @@ function LayerCard({ layer, index, confirm }: { layer: Layer; index: number; con
             {layer.columns.map((lc, i) => {
               const column = project.columns.find((c) => c.id === lc.columnId)
               const label = column?.label ?? '(missing column)'
+              const startsGroup = groups[i]?.startsGroup
               return (
-                <tr key={lc.columnId} className={lc.hidden ? styles.hiddenColumn : undefined}>
+                <tr key={lc.columnId} className={[lc.hidden && styles.hiddenColumn, startsGroup && styles.groupStart].filter(Boolean).join(' ') || undefined}>
                   <td>{label}</td>
+                  <td>
+                    <InlineText
+                      label={`${label} group`}
+                      value={lc.group ?? ''}
+                      placeholder="—"
+                      className={styles.groupField}
+                      onCommit={(group) => edit(group ? 'Set column group' : 'Clear column group', (p) => updateLayerColumn(p, layer.id, lc.columnId, { group }))}
+                    />
+                  </td>
                   <td>
                     <Checkbox isSelected={lc.required} onChange={(v) => edit('Change required', (p) => updateLayerColumn(p, layer.id, lc.columnId, { required: v }))}>
                       <span className={styles.srOnly}>{label} required</span>
@@ -262,7 +276,9 @@ function LayerCard({ layer, index, confirm }: { layer: Layer; index: number; con
               )
             })}
           </tbody>
-        </table>
+          </table>
+          <p className={styles.groupHelp}>Neighbouring columns with the same group are labelled together above the token table's headings.</p>
+        </>
       ) : (
         <p className={styles.muted}>No columns yet.</p>
       )}

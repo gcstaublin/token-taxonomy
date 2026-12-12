@@ -7,6 +7,7 @@ import {
   aliasesTo,
   analyze,
   blankProject,
+  columnGroups,
   commit,
   copyLayer,
   createHistory,
@@ -192,5 +193,35 @@ describe('history', () => {
   it('ignores a change that changes nothing', () => {
     const h = createHistory({ a: 1 })
     expect(commit(h, h.present, 'noop')).toBe(h)
+  })
+})
+
+describe('column groups', () => {
+  it('stores a trimmed group name and drops an empty one', () => {
+    const p = updateLayerColumn(makeProject(), 'semantic', 'property', { group: '  Subject ' })
+    expect(p.layers.find((l) => l.id === 'semantic')!.columns.find((c) => c.columnId === 'property')!.group).toBe('Subject')
+    const cleared = updateLayerColumn(p, 'semantic', 'property', { group: ' ' })
+    expect('group' in cleared.layers.find((l) => l.id === 'semantic')!.columns.find((c) => c.columnId === 'property')!).toBe(false)
+  })
+
+  it('marks where each run of same-named columns starts', () => {
+    const cols = [
+      { columnId: 'a', required: false, hidden: false, group: 'Subject' },
+      { columnId: 'b', required: false, hidden: false, group: 'Subject' },
+      { columnId: 'c', required: false, hidden: false, group: 'State' },
+      { columnId: 'd', required: false, hidden: false },
+    ]
+    expect(columnGroups(cols)).toEqual([
+      { group: 'Subject', startsGroup: false },
+      { group: 'Subject', startsGroup: false },
+      { group: 'State', startsGroup: true },
+      { group: undefined, startsGroup: true },
+    ])
+  })
+
+  it('survives a save and reopen', () => {
+    const p = updateLayerColumn(makeProject(), 'base', 'ramp', { group: 'Subject' })
+    const back = parseProject(serializeProject(p))
+    expect(back.ok && back.project.layers[0]!.columns[1]!.group).toBe('Subject')
   })
 })

@@ -26,6 +26,7 @@ import {
   cellText,
   DEFAULT_MODE,
   duplicateToken,
+  columnGroups,
   indexProject,
   moveTokens,
   colorText,
@@ -267,6 +268,13 @@ function TokenTable(props: {
     .filter((lc) => !lc.hidden)
     .map((lc) => ({ ...lc, column: index.columns.get(lc.columnId) }))
     .filter((c): c is typeof c & { column: TaxColumn } => !!c.column)
+  // Column groups, drawn as a band above the headings once the layer has any.
+  // The token's own details get a band of their own, so the name parts and the
+  // rest of the row read as two halves.
+  const groups = columnGroups(columns)
+  const banded = columns.some((c) => c.group)
+  const cls = (...names: (string | false | undefined)[]) => names.filter(Boolean).join(' ')
+  const band = (label?: string) => banded && <span className={styles.band} aria-hidden>{label}</span>
 
   const { dragAndDropHooks } = useDragAndDrop({
     getItems: (keys) => [...keys].map((key) => ({ 'text/plain': String(key) })),
@@ -278,7 +286,7 @@ function TokenTable(props: {
 
   return (
     <div
-      className={styles.tableWrap}
+      className={cls(styles.tableWrap, banded && styles.banded)}
       onKeyDownCapture={onGridKeyDownCapture}
       onFocus={() => {
         // Read where focus ended up, not the event's target: entering the table
@@ -291,23 +299,40 @@ function TokenTable(props: {
       <Table aria-label={`${layer.name} tokens`} className={styles.table} dragAndDropHooks={dragAndDropHooks} keyboardNavigationBehavior="tab">
         <TableHeader>
           <Column className={styles.th}>
+            {band()}
             <span className={styles.srOnly}>Reorder</span>
           </Column>
-          {columns.map((c, i) => (
-            <Column key={c.columnId} id={c.columnId} isRowHeader={i === 0} className={styles.th}>
-              <span title={c.column.help}>
-                {c.column.label}
-                {c.required && <span className={styles.required} aria-label="required"> *</span>}
-              </span>
+          {columns.map((c, i) => {
+            const g = groups[i]!
+            const labelsGroup = !!c.group && (i === 0 || g.startsGroup)
+            return (
+              <Column
+                key={c.columnId}
+                id={c.columnId}
+                isRowHeader={i === 0}
+                className={cls(styles.th, g.startsGroup && styles.groupEdge, labelsGroup && styles.labelsGroup)}
+              >
+                {band(labelsGroup ? c.group : undefined)}
+                <span title={c.column.help}>
+                  {c.group && <span className={styles.srOnly}>{c.group}: </span>}
+                  {c.column.label}
+                  {c.required && <span className={styles.required} aria-label="required"> *</span>}
+                </span>
+              </Column>
+            )
+          })}
+          <Column className={cls(styles.th, banded && styles.split, banded && styles.labelsGroup)}>
+            {band('Token')}
+            Name
+          </Column>
+          {['Type', 'Value', 'Description', 'Status', 'Problems'].map((label) => (
+            <Column key={label} className={styles.th}>
+              {band()}
+              {label}
             </Column>
           ))}
-          <Column className={styles.th}>Name</Column>
-          <Column className={styles.th}>Type</Column>
-          <Column className={styles.th}>Value</Column>
-          <Column className={styles.th}>Description</Column>
-          <Column className={styles.th}>Status</Column>
-          <Column className={styles.th}>Problems</Column>
           <Column className={styles.th}>
+            {band()}
             <span className={styles.srOnly}>Actions</span>
           </Column>
         </TableHeader>
@@ -334,12 +359,12 @@ function TokenTable(props: {
                     <GripIcon />
                   </AriaButton>
                 </Cell>
-                {columns.map((c) => {
+                {columns.map((c, i) => {
                   const cell = token.cells[c.columnId]
                   const text = cellText(cell, index) ?? ''
                   const unknown = cell !== undefined && 'unknown' in cell
                   return (
-                    <Cell key={c.columnId} className={styles.td} textValue={text} data-column-id={c.columnId}>
+                    <Cell key={c.columnId} className={cls(styles.td, groups[i]!.startsGroup && styles.groupEdge)} textValue={text} data-column-id={c.columnId}>
                       <EditableCell
                         label={c.column.label}
                         display={<span className={unknown ? styles.unknown : undefined}>{text}</span>}
@@ -358,7 +383,7 @@ function TokenTable(props: {
                     </Cell>
                   )
                 })}
-                <Cell className={`${styles.td} ${styles.nameCell}`} textValue={a?.name}>
+                <Cell className={cls(styles.td, styles.nameCell, banded && styles.split)} textValue={a?.name}>
                   <span className={token.deprecated ? styles.deprecated : undefined} title={typeof token.deprecated === 'string' ? `Deprecated: ${token.deprecated}` : undefined}>
                     {a?.name ? <TokenName name={a.name} /> : <span className={styles.faint}>—</span>}
                   </span>

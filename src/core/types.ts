@@ -36,7 +36,13 @@ export type Project = {
 export type Column = { id: string; label: string; help?: string; words: Word[] }
 export type Word = { id: string; text: string; description?: string }
 
-export type LayerColumn = { columnId: string; required: boolean; hidden: boolean }
+export type LayerColumn = {
+  columnId: string
+  required: boolean
+  hidden: boolean
+  /** Group name, shown above the token table's headings. Neighbouring columns with the same name form one group. */
+  group?: string
+}
 
 export type Layer = {
   id: string

@@ -55,7 +55,7 @@ function checkProject(p: unknown): string | undefined {
   for (const l of p.layers) {
     if (!isObj(l) || !isStr(l.id) || !isStr(l.name) || typeof l.includeInName !== 'boolean' || !Array.isArray(l.columns))
       return 'A layer is malformed.'
-    if (!l.columns.every((c) => isObj(c) && isStr(c.columnId) && typeof c.required === 'boolean' && typeof c.hidden === 'boolean'))
+    if (!l.columns.every((c) => isObj(c) && isStr(c.columnId) && typeof c.required === 'boolean' && typeof c.hidden === 'boolean' && (c.group === undefined || isStr(c.group))))
       return `A column in layer ${l.name} is malformed.`
   }
   for (const r of p.typeRules) {

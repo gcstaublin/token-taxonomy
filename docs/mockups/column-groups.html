@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mockup: column groups</title>
+<!-- A static mockup, served by the dev server at /docs/mockups/column-groups.html. Not part of the app. -->
+<link rel="stylesheet" href="/src/styles/global.css">
+<style>
+  body { padding: var(--space-7) var(--space-6) var(--space-8); }
+  .intro { max-width: 70ch; margin-bottom: var(--space-8); color: var(--color-text-muted); }
+  .intro h1 { font-size: var(--font-size-xl); margin-bottom: var(--space-3); }
+  .intro p { margin: 0 0 var(--space-3); }
+  .variant { margin-bottom: var(--space-8); }
+  .variant h2 { font-size: var(--font-size-lg); margin-bottom: var(--space-2); }
+  .variant > p { color: var(--color-text-muted); margin: 0 0 var(--space-5); max-width: 80ch; }
+  .wrap { overflow-x: auto; border-top: 1px solid var(--color-border-subtle); }
+
+  table { border-collapse: collapse; min-width: 100%; }
+  th { text-align: left; font-weight: var(--font-weight-medium); font-size: var(--font-size-sm); color: var(--color-text-faint); padding: var(--space-4); white-space: nowrap; background: var(--color-bg-page); }
+  td { height: 40px; padding: 0 var(--space-4); border-bottom: 1px solid var(--color-border-subtle); white-space: nowrap; }
+  thead tr:last-child th { box-shadow: inset 0 -1px 0 var(--color-border-subtle); }
+  td.drag { color: var(--color-text-ghost); width: 28px; padding: 0 var(--space-2) 0 var(--space-4); }
+  td.name { font-family: var(--font-family-code); color: var(--color-text-strong); }
+  td.name .sep { color: var(--color-text-faint); }
+  td.value { font-family: var(--font-family-code); }
+  td.value .alias { color: var(--color-text-alias); }
+  td.value .ph { color: var(--color-text-placeholder); }
+  td.muted, th.muted { color: var(--color-text-muted); }
+  td.empty { color: var(--color-text-ghost); }
+  .status { color: var(--color-text-muted); }
+
+  /* Variant A: a band above the headings names each group; group edges get a full-height rule. */
+  .a .band th { font-size: var(--font-size-xs); text-transform: uppercase; letter-spacing: 0.06em; color: var(--color-text-muted); padding: var(--space-3) var(--space-4) var(--space-1); }
+  .a .band th.group { box-shadow: inset 0 2px 0 var(--color-border-strong); }
+  .a .band th.token { box-shadow: inset 0 2px 0 var(--color-graphite-700); }
+  .a .edge { border-left: 1px solid var(--color-border-default); }
+  .a .split { border-left: 1px solid var(--color-border-strong); }
+
+  /* Variant B: no band. A gutter separates groups, and the group's name sits above its first heading. */
+  .b .gutter { width: 12px; min-width: 12px; padding: 0; background: var(--color-bg-raised); border-bottom-color: var(--color-bg-raised); }
+  .b th.gutter { background: var(--color-bg-raised); }
+  .b .over { display: block; font-size: var(--font-size-xs); text-transform: uppercase; letter-spacing: 0.06em; color: var(--color-text-muted); margin-bottom: 2px; }
+  .b .noover { display: block; font-size: var(--font-size-xs); margin-bottom: 2px; visibility: hidden; }
+  .b .gutter.wide { width: 20px; min-width: 20px; }
+</style>
+</head>
+<body>
+<div class="intro">
+  <h1>Column groups in the token table</h1>
+  <p>Two ways to bring the worksheet's colour-banded groups into the table. Rows are the worksheet's button tokens, in a component layer whose columns are grouped as Subject, Modifiers and State. The columns after the name parts are the token's own details.</p>
+  <p>Scroll each table sideways to see how the groups hold up once the row is wider than the window.</p>
+</div>
+
+<section class="variant a">
+  <h2>A. A labelled band above the headings</h2>
+  <p>Each group's name spans its columns, and a rule runs down each group's left edge. "Token" heads the details, so the split between name and details reads at a glance. In the app this is React Aria's nested columns, so screen readers announce the group with each heading.</p>
+  <div class="wrap">
+  <table>
+    <thead>
+      <tr class="band">
+        <th></th>
+        <th class="group" colspan="4">Subject</th>
+        <th class="group edge" colspan="3">Modifiers</th>
+        <th class="group edge" colspan="1">State</th>
+        <th class="token split" colspan="5">Token</th>
+      </tr>
+      <tr>
+        <th></th>
+        <th>component *</th><th>category *</th><th>property</th><th>variant</th>
+        <th class="edge">direction</th><th>start/end</th><th>size</th>
+        <th class="edge">state</th>
+        <th class="split">Name</th><th>Type</th><th>Value</th><th>Status</th><th>Problems</th>
+      </tr>
+    </thead>
+    <tbody id="rowsA"></tbody>
+  </table>
+  </div>
+</section>
+
+<section class="variant b">
+  <h2>B. Gutters, with the group named over its first column</h2>
+  <p>Closer to the worksheet: an empty strip between groups, like its spacer columns, and a small label above the first heading in each group. Quieter, but the gutters cost width, and a group's label scrolls away once its first column does.</p>
+  <div class="wrap">
+  <table>
+    <thead>
+      <tr>
+        <th><span class="noover">.</span></th>
+        <th><span class="over">Subject</span>component *</th><th><span class="noover">.</span>category *</th><th><span class="noover">.</span>property</th><th><span class="noover">.</span>variant</th>
+        <th class="gutter"></th>
+        <th><span class="over">Modifiers</span>direction</th><th><span class="noover">.</span>start/end</th><th><span class="noover">.</span>size</th>
+        <th class="gutter"></th>
+        <th><span class="over">State</span>state</th>
+        <th class="gutter wide"></th>
+        <th><span class="over">Token</span>Name</th><th><span class="noover">.</span>Type</th><th><span class="noover">.</span>Value</th><th><span class="noover">.</span>Status</th><th><span class="noover">.</span>Problems</th>
+      </tr>
+    </thead>
+    <tbody id="rowsB"></tbody>
+  </table>
+  </div>
+</section>
+
+<script>
+  // The worksheet's button rows: [component, category, property, variant, direction, start/end, size, state, type, value, status]
+  const rows = [
+    ['button', 'typography', '', '', '', '', 'default', '', 'typography', '<span class="alias">{typography.label.md}</span>', 'Approved'],
+    ['button', 'typography', '', '', '', '', 'small', '', 'typography', '<span class="alias">{typography.label.sm}</span>', 'Approved'],
+    ['button', 'space', 'padding', '', 'inline', '', 'small', '', 'dimension', '12px', 'Approved'],
+    ['button', 'space', 'padding', '', 'inline', 'start', 'small', '', 'dimension', '12px', 'Draft'],
+    ['button', 'space', 'padding', '', 'inline', 'end', 'small', '', 'dimension', '12px', 'Draft'],
+    ['button', 'space', 'padding', '', 'block', '', 'small', '', 'dimension', '6px', 'Approved'],
+    ['button', 'space', 'gap', '', '', '', 'small', '', 'dimension', '<span class="alias">{space.100}</span>', 'Approved'],
+    ['button', 'border', 'width', '', '', '', '', '', 'dimension', '1px', 'Approved'],
+    ['button', 'border', 'radius', '', '', '', '', '', 'dimension', '<span class="ph">needs a value</span>', 'Draft'],
+    ['button', 'color', 'background', 'primary', '', '', '', 'idle', 'color', '<span class="alias">{color.blue.500}</span>', 'Approved'],
+  ]
+  const name = (r) => r.slice(0, 8).filter(Boolean).map((w) => w).join('<span class="sep">-</span>')
+  const cell = (w, cls = '') => `<td class="${cls}${w ? '' : ' empty'}">${w || ''}</td>`
+  document.getElementById('rowsA').innerHTML = rows.map((r) => `<tr>
+    <td class="drag">⠿</td>${cell(r[0])}${cell(r[1])}${cell(r[2])}${cell(r[3])}
+    ${cell(r[4], 'edge')}${cell(r[5])}${cell(r[6])}
+    ${cell(r[7], 'edge')}
+    <td class="name split">${name(r)}</td><td class="muted">${r[8]}</td><td class="value">${r[9]}</td><td class="status">${r[10]}</td><td></td></tr>`).join('')
+  document.getElementById('rowsB').innerHTML = rows.map((r) => `<tr>
+    <td class="drag">⠿</td>${cell(r[0])}${cell(r[1])}${cell(r[2])}${cell(r[3])}
+    <td class="gutter"></td>${cell(r[4])}${cell(r[5])}${cell(r[6])}
+    <td class="gutter"></td>${cell(r[7])}
+    <td class="gutter wide"></td><td class="name">${name(r)}</td><td class="muted">${r[8]}</td><td class="value">${r[9]}</td><td class="status">${r[10]}</td><td></td></tr>`).join('')
+</script>
+</body>
+</html>

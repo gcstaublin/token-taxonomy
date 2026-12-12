@@ -29,6 +29,8 @@
   text-align: left; font-weight: var(--font-weight-medium); font-size: var(--font-size-sm);
   color: var(--color-text-faint); padding: var(--space-2); white-space: nowrap;
 }
+/* The long first heading may wrap, so the group field gets the room instead. */
+.layerColumns th:first-child { white-space: normal; }
 .layerColumns td { padding: var(--space-1) var(--space-2); border-top: 1px solid var(--color-border-subtle); }
 .layerColumns tbody tr:hover td { background: var(--color-bg-raised); }
 .hiddenColumn td:first-child { color: var(--color-text-faint); text-decoration: line-through; }
@@ -60,3 +62,10 @@
 
 .setting { display: flex; flex-direction: column; gap: var(--space-1); max-width: 420px; }
 .srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* A rule above the first column of each group, matching the band over the token table. */
+.layerColumns tr.groupStart td { border-top-color: var(--color-border-strong); }
+/* The group field takes whatever width the row has left, so the table never outgrows the card. */
+.groupField { min-width: 0; width: 100%; }
+.groupField input { width: 100%; min-width: 9ch; }
+.groupHelp { color: var(--color-text-faint); font-size: var(--font-size-sm); margin: var(--space-2) 0 0; }

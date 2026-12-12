@@ -287,8 +287,34 @@ export function removeLayerColumn(p: Project, layerId: string, columnId: string)
   return mapLayerColumns(p, layerId, (cols) => cols.filter((c) => c.columnId !== columnId))
 }
 
-export function updateLayerColumn(p: Project, layerId: string, columnId: string, change: { required?: boolean; hidden?: boolean }): Project {
-  return mapLayerColumns(p, layerId, (cols) => cols.map((c) => (c.columnId === columnId ? { ...c, ...change } : c)))
+export function updateLayerColumn(p: Project, layerId: string, columnId: string, change: { required?: boolean; hidden?: boolean; group?: string }): Project {
+  return mapLayerColumns(p, layerId, (cols) =>
+    cols.map((c) => {
+      if (c.columnId !== columnId) return c
+      const next = { ...c, ...change }
+      if (!next.group?.trim()) delete next.group
+      else next.group = next.group.trim()
+      return next
+    }),
+  )
+}
+
+export type ColumnGroupInfo = {
+  /** The column's group, if it has one. */
+  group?: string
+  /** True for the first column of a group, and for the first ungrouped column after a group. */
+  startsGroup: boolean
+}
+
+/**
+ * Where groups start and end among a layer's columns, in order. Pass the
+ * columns actually shown, so a hidden column doesn't split a group.
+ */
+export function columnGroups(columns: LayerColumn[]): ColumnGroupInfo[] {
+  return columns.map((c, i) => {
+    const prev = columns[i - 1]
+    return { group: c.group, startsGroup: i > 0 && prev?.group !== c.group }
+  })
 }
 
 export function moveLayerColumn(p: Project, layerId: string, columnId: string, delta: -1 | 1): Project {
