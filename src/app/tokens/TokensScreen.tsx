@@ -376,6 +376,7 @@ function TokenTable(props: {
                             done={done}
                             cancelled={cancelled}
                             suggestions={() => c.column.words.map((w) => ({ id: w.id, text: w.text, hint: w.description }))}
+                            help={c.column.help}
                             onCommit={(t) => change(`Edit ${c.column.label}`, (p) => setCellText(p, token.id, c.columnId, t))}
                           />
                         )}

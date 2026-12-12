@@ -5,7 +5,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
-import { ComboBox, Input, ListBox, ListBoxItem, Popover, TextField, type Key } from 'react-aria-components'
+import { ComboBox, Input, ListBox, ListBoxItem, Popover, Text, TextField, type Key } from 'react-aria-components'
 import { CANCEL_EDIT, START_EDIT } from './editKeys'
 import styles from './TokensScreen.module.css'
 
@@ -84,6 +84,8 @@ export function TextEditor(props: {
   initial: string
   committed: string
   suggestions?: (text: string) => Suggestion[]
+  /** What the field is for, shown above the suggestions: a column's help. */
+  help?: string
   onCommit: (text: string) => void
   done: Done
   cancelled: Cancelled
@@ -158,7 +160,14 @@ export function TextEditor(props: {
       className={styles.editorWrap}
     >
       <Input ref={input} className={inputClass} data-cancel-on-escape />
-      <Popover className={styles.popover} placement="bottom start">
+      {/* Read out with the field; the copy in the list below is for the eye only. */}
+      {props.help && <Text slot="description" className={styles.srOnly}>{props.help}</Text>}
+      <Popover className={props.help ? `${styles.popover} ${styles.popoverWithHelp}` : styles.popover} placement="bottom start">
+        {props.help && (
+          <p className={styles.suggestHelp} aria-hidden>
+            <span className={styles.suggestHelpTitle}>{props.label}</span> {props.help}
+          </p>
+        )}
         <ListBox<Suggestion> className={styles.listbox}>
           {(s) => (
             <ListBoxItem id={s.id} textValue={s.text} className={styles.option}>
