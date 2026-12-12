@@ -44,9 +44,11 @@ These came up in more than one source and affect step 6 or later work.
 
 - **Words with hyphens are normal.** All three use them: `on-dark`, `1-x` (Curtis);
   `2x-large`, `keyboard-focus`, `action-button` (Spectrum); `negative-4`,
-  `outline-color` (Primer). Joining works today. But `pasteNames.ts` splits pasted names
-  on `-`, so a pasted `button-on-dark` won't match the word `on-dark`. Step 6 should
-  match the longest known word first, or the presets will paste badly.
+  `outline-color` (Primer). Joining and pasting both handle them: `pasteNames.ts` splits
+  pasted names on `-`, then rejoins parts to match the longest known word, so a pasted
+  `button-on-dark` finds `on-dark`. (An earlier draft of this doc said otherwise; the
+  preset tests now paste every Primer name and the Curtis article's names to confirm it.)
+  A hyphenated word the taxonomy doesn't have yet still comes in as separate parts.
 - **Words should carry descriptions and help.** Curtis's synonym lists (`font` aka
   type, typography, text) and the presets' explanations belong in `Word.description`
   and `Column.help`. That is also the inline help step 6 adds.
