@@ -199,7 +199,7 @@ export function ModalDialog(props: { isOpen: boolean; onClose: () => void; title
   )
 }
 
-type ConfirmOptions = { title: string; message: ReactNode; confirmLabel: string; danger?: boolean }
+type ConfirmOptions = { title: string; message: ReactNode; confirmLabel: string; danger?: boolean; wide?: boolean }
 
 /** `const [confirm, confirmDialog] = useConfirm()`; render confirmDialog, then `if (await confirm({...}))`. */
 export function useConfirm(): [(o: ConfirmOptions) => Promise<boolean>, ReactNode] {
@@ -209,7 +209,7 @@ export function useConfirm(): [(o: ConfirmOptions) => Promise<boolean>, ReactNod
     setPending(null)
   }
   const dialog = (
-    <ModalDialog isOpen={!!pending} onClose={() => close(false)} title={pending?.title ?? ''}>
+    <ModalDialog isOpen={!!pending} onClose={() => close(false)} title={pending?.title ?? ''} wide={pending?.wide}>
       <div className={styles.dialogBody}>{pending?.message}</div>
       <div className={styles.dialogActions}>
         <Button onPress={() => close(false)}>Cancel</Button>
@@ -219,7 +219,9 @@ export function useConfirm(): [(o: ConfirmOptions) => Promise<boolean>, ReactNod
       </div>
     </ModalDialog>
   )
-  return [(o) => new Promise((resolve) => setPending({ ...o, resolve })), dialog]
+  // Open after the current event finishes: when Enter commits a field and that
+  // opens this dialog, the same key press must not reach the focused button.
+  return [(o) => new Promise((resolve) => setTimeout(() => setPending({ ...o, resolve }))), dialog]
 }
 
 export { styles as uiStyles }

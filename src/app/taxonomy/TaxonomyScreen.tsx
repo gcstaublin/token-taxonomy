@@ -12,6 +12,7 @@ import {
   moveLayerColumn,
   moveWord,
   NAME_SEPARATOR,
+  previewRenames,
   removeColumn,
   removeLayer,
   removeLayerColumn,
@@ -37,11 +38,13 @@ import { useProject } from '../store'
 import { useState } from 'react'
 import { AddField, Button, Checkbox, InlineText, MenuButton, ModalDialog, Select, useConfirm } from '../ui/ui'
 import { ArrowDownIcon, ArrowUpIcon, CloseIcon, MoreIcon } from '../ui/icons'
+import { RenamePreview } from './RenamePreview'
 import styles from './TaxonomyScreen.module.css'
 
 export function TaxonomyScreen() {
-  const { project, change } = useProject()
+  const { project } = useProject()
   const [confirm, confirmDialog] = useConfirm()
+  const change = useTaxonomyChange(confirm)
 
   return (
     <div className={styles.screen}>
@@ -117,6 +120,28 @@ export function TaxonomyScreen() {
 
 type Confirm = ReturnType<typeof useConfirm>[0]
 
+/**
+ * Apply a taxonomy change as one undoable step. When it would rename approved
+ * tokens, show the old and new names (and any duplicates) first; drafts skip this.
+ */
+function useTaxonomyChange(confirm: Confirm) {
+  const { project, change } = useProject()
+  return async (label: string, fn: (p: Project) => Project) => {
+    const preview = previewRenames(project, fn(project))
+    if (preview.renames.length > 0) {
+      const n = preview.renames.length
+      const ok = await confirm({
+        title: `Rename ${n} approved token${n === 1 ? '' : 's'}?`,
+        message: <RenamePreview project={project} preview={preview} />,
+        confirmLabel: 'Apply change',
+        wide: true,
+      })
+      if (!ok) return
+    }
+    change(label, fn)
+  }
+}
+
 /** An example name for the layer: its first token if it has one, otherwise the first word of each column. */
 function exampleName(project: Project, layer: Layer): { text: string; fromToken: boolean } {
   const token = project.tokens.find((t) => t.layerId === layer.id && tokenName(project, t))
@@ -133,7 +158,8 @@ function exampleName(project: Project, layer: Layer): { text: string; fromToken:
 }
 
 function LayerCard({ layer, index, confirm }: { layer: Layer; index: number; confirm: Confirm }) {
-  const { project, change } = useProject()
+  const { project } = useProject()
+  const change = useTaxonomyChange(confirm)
   const tokenCount = project.tokens.filter((t) => t.layerId === layer.id).length
   const example = exampleName(project, layer)
   const unused = project.columns.filter((c) => !layer.columns.some((lc) => lc.columnId === c.id))
@@ -268,7 +294,8 @@ function LayerCard({ layer, index, confirm }: { layer: Layer; index: number; con
 }
 
 function ColumnCard({ column, index, confirm }: { column: Column; index: number; confirm: Confirm }) {
-  const { project, change } = useProject()
+  const { project } = useProject()
+  const change = useTaxonomyChange(confirm)
   const usedBy = layersUsingColumn(project, column.id)
   const [describing, setDescribing] = useState<string>()
   const describedWord = column.words.find((w) => w.id === describing)

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Radio, RadioGroup, Label } from 'react-aria-components'
-import { exportTokens, renameList, type ExportOptions, type Issue, type Project } from '../../core'
+import { exportTokens, renameList, renameListJson, type ExportOptions, type Issue, type Project, type Rename } from '../../core'
 import { downloadText, slugFor } from '../files'
 import { useProject } from '../store'
 import { tokensLink } from '../tokens/TokensScreen'
@@ -29,7 +29,10 @@ export function ExportScreen() {
   const result = useMemo(() => exportTokens(project, options), [project, options])
   const { analysis } = result
   const json = useMemo(() => (result.ok ? JSON.stringify(result.json, null, 2) + '\n' : ''), [result])
-  const renamed = useMemo(() => renameList(project, analysis).length, [project, analysis])
+  const renames = useMemo(() => renameList(project, analysis), [project, analysis])
+  // Exporting records the current names, which empties the list above, so keep
+  // what the last export in this visit renamed for downloading afterwards.
+  const [exportedRenames, setExportedRenames] = useState<Rename[]>([])
 
   const blocks = analysis.issues.filter((i) => i.severity === 'block')
   const flagged = new Set(analysis.issues.filter((i) => i.severity === 'flag' && i.code !== 'placeholder').map((i) => i.tokenId)).size
@@ -39,6 +42,7 @@ export function ExportScreen() {
   const recordExport = (what: string) => {
     if (!result.ok) return
     change('Record export', (p) => ({ ...p, lastExportedNames: result.exportedNames }))
+    if (renames.length) setExportedRenames(renames)
     setNotice(what)
   }
 
@@ -92,12 +96,8 @@ export function ExportScreen() {
               <span className="sev sev-flag" aria-hidden /> {flagged} token{flagged === 1 ? ' has' : 's have'} flags, which don't stop an export. <a href={tokensLink(undefined, 'attention')}>Show them</a>
             </p>
           )}
-          {renamed > 0 && (
-            <p className={styles.muted}>
-              {renamed} name{renamed === 1 ? '' : 's'} changed since the last export.
-            </p>
-          )}
         </div>
+
 
         <div className={styles.actions}>
           <Button
@@ -131,6 +131,18 @@ export function ExportScreen() {
             {notice}
           </p>
         )}
+
+        {renames.length > 0 ? (
+          <RenameList renames={renames} summary={`${renames.length} name${renames.length === 1 ? '' : 's'} changed since the last export.`} fileName={`${slugFor(project)}.renames.json`} />
+        ) : (
+          exportedRenames.length > 0 && (
+            <RenameList
+              renames={exportedRenames}
+              summary={`Your last export renamed ${exportedRenames.length} token${exportedRenames.length === 1 ? '' : 's'}.`}
+              fileName={`${slugFor(project)}.renames.json`}
+            />
+          )
+        )}
       </section>
 
       <section className={styles.main} aria-label={result.ok ? 'Preview' : 'Problems'}>
@@ -148,6 +160,30 @@ export function ExportScreen() {
           <Problems project={project} issues={blocks} analysis={analysis} hasPathConflict={hasPathConflict} options={options} set={set} />
         )}
       </section>
+    </div>
+  )
+}
+
+/** Old and new names, for updating code and design files that use them. */
+function RenameList(props: { renames: Rename[]; summary: string; fileName: string }) {
+  return (
+    <div className={styles.renames}>
+      <p className={styles.muted}>{props.summary}</p>
+      <details className={styles.renameDetails}>
+        <summary>Show old and new names</summary>
+        <ul className={styles.renameList}>
+          {props.renames.map((r) => (
+            <li key={r.tokenId}>
+              <span className={styles.oldName}>{r.oldName}</span> <span aria-label="becomes">→</span> {r.newName}
+            </li>
+          ))}
+        </ul>
+      </details>
+      <Button size="small" onPress={() => downloadText(props.fileName, renameListJson(props.renames))}>
+        <DownloadIcon />
+        Download rename list
+      </Button>
+      <p className={styles.renameHelp}>A JSON object from each old name to its new one.</p>
     </div>
   )
 }
