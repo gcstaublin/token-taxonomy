@@ -1,5 +1,9 @@
 # token-taxonomy
 
+[![Deploy](https://github.com/gcstaublin/token-taxonomy/actions/workflows/deploy.yml/badge.svg)](https://github.com/gcstaublin/token-taxonomy/actions/workflows/deploy.yml)
+
+**Live:** https://token-taxonomy.grantstaublin.com/
+
 A web tool for defining your own design token naming taxonomy, creating
 tokens that follow it, and exporting JSON that conforms to the Design Tokens
 (DTCG 2025.10) spec.
