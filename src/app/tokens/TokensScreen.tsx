@@ -48,7 +48,8 @@ import { EditableCell, TextEditor, type Suggestion } from './cells'
 import { onGridKeyDownCapture } from './editKeys'
 import { formatValue, parseValueText } from './valueText'
 import { NameBar } from './NameBar'
-import { GripIcon, MoreIcon, PlusIcon } from '../ui/icons'
+import { GripIcon, MoreIcon, PasteIcon, PlusIcon } from '../ui/icons'
+import { PastePanel } from './PastePanel'
 import styles from './TokensScreen.module.css'
 
 export type Filter = 'all' | 'attention' | 'blocking' | 'placeholders'
@@ -81,6 +82,7 @@ export function TokensScreen({ params = '' }: { params?: string }) {
   const [filter, setFilter] = useState<Filter>(FILTERS.some((f) => f.id === query.get('filter')) ? (query.get('filter') as Filter) : 'all')
   const [detailsFor, setDetailsFor] = useState<string>()
   const [selectedId, setSelectedId] = useState<string>()
+  const [pasting, setPasting] = useState(false)
   const [confirm, confirmDialog] = useConfirm()
 
   const layer = project.layers.find((l) => l.id === layerId) ?? project.layers[0]!
@@ -210,6 +212,10 @@ export function TokensScreen({ params = '' }: { params?: string }) {
               <PlusIcon />
               Add token
             </Button>
+            <Button variant="quiet" onPress={() => setPasting(true)}>
+              <PasteIcon />
+              Paste names…
+            </Button>
             {filter !== 'all' && rows.length < layerTokens.length && (
               <span className={styles.muted}>
                 Showing {rows.length} of {layerTokens.length}.{' '}
@@ -224,6 +230,17 @@ export function TokensScreen({ params = '' }: { params?: string }) {
 
       {detailsFor && project.tokens.some((t) => t.id === detailsFor) && (
         <DetailsDialog tokenId={detailsFor} analysis={analysis} issues={issues.get(detailsFor) ?? []} onClose={() => setDetailsFor(undefined)} />
+      )}
+      {pasting && (
+        <PastePanel
+          layer={layer}
+          isOpen
+          onClose={() => setPasting(false)}
+          onAdded={(ids) => {
+            setFilter('all')
+            if (ids[0]) setSelectedId(ids[0])
+          }}
+        />
       )}
       {confirmDialog}
     </div>

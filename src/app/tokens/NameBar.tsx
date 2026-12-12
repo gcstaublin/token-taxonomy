@@ -18,6 +18,7 @@ import {
 import { useProject } from '../store'
 import { ChevronDownIcon, ChevronUpIcon, CloseIcon } from '../ui/icons'
 import { NameLine, type NamePart } from '../ui/NameLine'
+import { byCloseness } from '../ui/closest'
 import { Button, Select } from '../ui/ui'
 import styles from './NameBar.module.css'
 
@@ -119,16 +120,6 @@ function focusCell(tokenId: string, columnId: string) {
   })
 }
 
-/** A rough closeness, so a likely typo's intended word comes first. */
-function distance(a: string, b: string) {
-  const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array<number>(b.length).fill(0)])
-  for (let j = 1; j <= b.length; j++) d[0]![j] = j
-  for (let i = 1; i <= a.length; i++)
-    for (let j = 1; j <= b.length; j++)
-      d[i]![j] = Math.min(d[i - 1]![j]! + 1, d[i]![j - 1]! + 1, d[i - 1]![j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1))
-  return d[a.length]![b.length]!
-}
-
 type Choice = { kind: 'add' } | { kind: 'replace'; wordId?: string } | { kind: 'move'; columnId?: string }
 
 function ResolveButton(props: { project: Project; layer: Layer; unknown: Unknown[]; tokenId: string; tokenName: string }) {
@@ -220,7 +211,7 @@ function ResolveList(props: { project: Project; layer: Layer; unknown: Unknown[]
         const k = key(u)
         const c = choices[k]!
         const users = unknownWordUsers(project, u.columnId, u.text).length
-        const words = [...(project.columns.find((col) => col.id === u.columnId)?.words ?? [])].sort((x, y) => distance(u.text, x.text) - distance(u.text, y.text))
+        const words = byCloseness(u.text, project.columns.find((col) => col.id === u.columnId)?.words ?? [])
         const targets = layer.columns.filter((lc) => lc.columnId !== u.columnId && !lc.hidden).map((lc) => project.columns.find((col) => col.id === lc.columnId)!).filter(Boolean)
         const isOpen = openKey === k
         const set = (next: Choice) => setChoices((all) => ({ ...all, [k]: next }))

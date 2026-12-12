@@ -30,6 +30,7 @@ export const CheckIcon = () => <Icon size={10} strokeWidth={2}><path d="m3 8.5 3
 export const ArrowUpIcon = () => <Icon><path d="M8 13V3M4 7l4-4 4 4" /></Icon>
 export const ArrowDownIcon = () => <Icon><path d="M8 3v10M4 9l4 4 4-4" /></Icon>
 export const PlusIcon = () => <Icon><path d="M8 3v10M3 8h10" /></Icon>
+export const PasteIcon = () => <Icon><path d="M5.5 3H3v11h10V3h-2.5M6 2h4v2.5H6zM6 8h4M6 11h4" /></Icon>
 export const CloseIcon = () => <Icon><path d="m4 4 8 8M12 4l-8 8" /></Icon>
 export const DownloadIcon = () => <Icon><path d="M8 2v8M4.5 6.5 8 10l3.5-3.5M3 13.5h10" /></Icon>
 export const CopyIcon = () => <Icon><rect x="5.5" y="5.5" width="7.5" height="7.5" /><path d="M3 10.5V3h7.5" /></Icon>

@@ -19,7 +19,10 @@ Phase 1, steps 1 to 3 are built:
 - **Prototype** (`src/prototype/`): the throwaway table test. Findings are in
   `docs/2026-12-11-table-prototype-findings.md`. No longer loaded by the app.
 
-Next is step 4. Before it, a short check of the structural UX questions (see the plan).
+Step 4 is under way. **Paste names** is built: "Paste names…" under the token table
+opens a panel that matches pasted names to the layer's columns (`src/core/pasteNames.ts`),
+lists the words the taxonomy doesn't have, and adds the names as draft tokens. Paste JSON
+is next.
 
 | Folder | What's there |
 |---|---|

@@ -148,9 +148,9 @@ export function Select<T extends string>(props: {
   )
 }
 
-export function Checkbox(props: { isSelected: boolean; onChange: (v: boolean) => void; children: ReactNode; className?: string }) {
+export function Checkbox(props: { isSelected: boolean; onChange: (v: boolean) => void; children: ReactNode; className?: string; isDisabled?: boolean }) {
   return (
-    <AriaCheckbox isSelected={props.isSelected} onChange={props.onChange} className={[styles.checkbox, props.className].filter(Boolean).join(' ')}>
+    <AriaCheckbox isSelected={props.isSelected} onChange={props.onChange} isDisabled={props.isDisabled} className={[styles.checkbox, props.className].filter(Boolean).join(' ')}>
       <span className={styles.box} aria-hidden>
         {props.isSelected ? <CheckIcon /> : null}
       </span>
