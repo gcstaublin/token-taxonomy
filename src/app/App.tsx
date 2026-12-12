@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { blankProject, setProjectName } from '../core'
+import { buildPreset, PRESETS } from '../core/presets'
 import { exampleProject } from './example'
 import { downloadProject, pickProjectFile } from './files'
 import { StoreProvider, useProject, useStore } from './store'
@@ -90,6 +91,29 @@ function StartScreen() {
             Open a project file…
           </Button>
         </div>
+        <section className={styles.presets} aria-labelledby="presets-heading">
+          <h2 id="presets-heading" className={styles.presetsHeading}>
+            Or start from a preset
+          </h2>
+          <ul className={styles.presetList}>
+            {PRESETS.map((preset) => (
+              <li key={preset.id} className={styles.preset}>
+                <div className={styles.presetText}>
+                  <h3 className={styles.presetName}>{preset.name}</h3>
+                  <p className={styles.presetSummary}>{preset.summary}</p>
+                  <p className={styles.presetCredit}>
+                    <a href={preset.credit.url} target="_blank" rel="noreferrer">
+                      {preset.credit.text}
+                    </a>
+                  </p>
+                </div>
+                <Button onPress={() => load(buildPreset(preset), `Start from ${preset.name}`)} aria-label={`Start from ${preset.name}`}>
+                  Use this preset
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </section>
         <p className={styles.note}>Your work is saved in this browser as you go. Save a project file to back it up or share it.</p>
       </div>
       {openDialog}
