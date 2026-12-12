@@ -8,6 +8,8 @@ import { buildPreset, PRESETS, type PresetDefinition } from '.'
 import { curtisPreset } from './curtis'
 import { primerPreset } from './primer'
 import primerFixture from './primer.fixture.json'
+import { spectrumPreset } from './spectrum'
+import spectrumFixture from './spectrum.fixture.json'
 
 let n = 0
 const seqId = (prefix: string) => `${prefix}-${++n}`
@@ -31,6 +33,19 @@ function placements(project: Project, layer: Layer, segments: string[]): Record<
   }
   walk(0, 0, {})
   return results
+}
+
+/** Every way to split a hyphenated name into words, since many words contain hyphens. */
+function wordSplits(name: string): string[][] {
+  const segments = name.split('-')
+  const from = (i: number): string[][] =>
+    i === segments.length ? [[]] : segments.slice(i).flatMap((_, k) => from(i + k + 1).map((rest) => [segments.slice(i, i + k + 1).join('-'), ...rest]))
+  return from(0)
+}
+
+/** Every placement of a name in any of the project's layers. */
+function placeName(project: Project, name: string): { layer: Layer; cells: Record<string, Cell> }[] {
+  return project.layers.flatMap((layer) => wordSplits(name).flatMap((words) => placements(project, layer, words).map((cells) => ({ layer, cells }))))
 }
 
 describe('buildPreset', () => {
@@ -173,13 +188,7 @@ describe('Curtis preset', () => {
     'shape-tile-corner-radius-default-on-light': 'category before component, in the article’s own “bad” example',
   }
 
-  const fits = (name: string) => {
-    const segments = name.split('-')
-    // Try every split into words, since many words contain hyphens.
-    const splits = (from: number): string[][] =>
-      from === segments.length ? [[]] : segments.slice(from).flatMap((_, i) => splits(from + i + 1).map((rest) => [segments.slice(from, from + i + 1).join('-'), ...rest]))
-    return project.layers.some((layer) => splits(0).some((words) => placements(project, layer, words).length > 0))
-  }
+  const fits = (name: string) => placeName(project, name).length > 0
 
   it('names every example the article writes in its own level order', () => {
     expect(ARTICLE_NAMES.filter((name) => !fits(name))).toEqual([])
@@ -214,3 +223,67 @@ describe('Curtis preset', () => {
     expect(analyze(project).canExport).toBe(true)
   })
 })
+
+describe('Spectrum preset', () => {
+  const project = buildPreset(spectrumPreset, seqId)
+  const tokens = spectrumFixture.tokens as [name: string, type: string, kind: 'generated' | 'component' | 'pinned' | 'exception'][]
+  const placed = new Map(tokens.map(([name]) => [name, placeName(project, name)]))
+  const fitting = tokens.filter(([name]) => placed.get(name)!.length > 0)
+
+  it('names every current Spectrum name that its own spec order produces', () => {
+    const misses = tokens.filter(([name, , kind]) => kind === 'generated' && !placed.get(name)!.length).map(([name]) => name)
+    // These use words that aren't in Spectrum's own word lists: android, dash-length, underline.
+    expect(misses).toEqual(['android-elevation', 'drop-target-dash-length', 'text-underline-thickness'])
+  })
+
+  it('names most of the rest, as the preset summary says', () => {
+    expect(tokens.length).toBeGreaterThan(1500)
+    // Names Spectrum pins or lists as exceptions often break its own order; component
+    // names often use words outside its vocabulary. Raise this floor as the preset improves.
+    expect(fitting.length / tokens.length).toBeGreaterThan(0.83)
+  })
+
+  it('gives each name Spectrum’s own type', () => {
+    const wrong = fitting
+      .filter(([name, type]) =>
+        !placed.get(name)!.some(({ layer, cells }) => {
+          const token: Token = { id: 't', layerId: layer.id, cells, values: {}, status: 'draft' }
+          return resolveType({ ...project, tokens: [token] }, token).type === type
+        }),
+      )
+      .map(([name, type]) => `${name} (${type})`)
+    expect(wrong).toEqual(KNOWN_TYPE_MISMATCHES)
+  })
+
+  it('pastes the names it fits as known words', () => {
+    const problems: string[] = []
+    for (const layer of project.layers) {
+      const names = fitting.filter(([name]) => placed.get(name)!.some((p) => p.layer === layer)).map(([name]) => name)
+      for (const m of matchNames(project, layer.id, names)) {
+        if (m.name !== m.input || m.dropped.length || m.cells.some((c) => c.kind !== 'word')) problems.push(`${layer.name}: ${m.input} → ${m.name}`)
+      }
+    }
+    expect(problems).toEqual([])
+  })
+
+  it('ships examples that are real Spectrum names with Spectrum’s type, and export cleanly', () => {
+    const types = new Map(tokens.map(([name, type]) => [name, type]))
+    for (const token of project.tokens) {
+      const name = tokenName(project, token)
+      expect(types.get(name), name).toBe(resolveType(project, token).type)
+    }
+    expect(analyze(project).issues.filter((i) => i.severity === 'block')).toEqual([])
+  })
+})
+
+/**
+ * Names whose words fit but whose Spectrum type the rules don't give: Spectrum
+ * stores two corner radii as numbers, and three component names have no property word.
+ */
+const KNOWN_TYPE_MISMATCHES = [
+  'corner-radius-1000 (number)',
+  'corner-radius-full (number)',
+  'radio-button-selection-indicator (dimension)',
+  'time-field-minimum-width (number)',
+  'tree-view-row-background-hover (color)',
+]
