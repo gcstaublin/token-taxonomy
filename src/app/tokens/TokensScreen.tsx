@@ -280,8 +280,11 @@ function TokenTable(props: {
     <div
       className={styles.tableWrap}
       onKeyDownCapture={onGridKeyDownCapture}
-      onFocus={(e) => {
-        const id = (e.target as HTMLElement).closest<HTMLElement>('[data-token-id]')?.dataset.tokenId
+      onFocus={() => {
+        // Read where focus ended up, not the event's target: entering the table
+        // with Shift+Tab lands on the last row's last control first, and React
+        // Aria moves focus on to the remembered cell inside that same event.
+        const id = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>('[data-token-id]')?.dataset.tokenId
         if (id) props.onSelect(id)
       }}
     >

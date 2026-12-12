@@ -137,7 +137,7 @@ function Shell() {
   }
 
   return (
-    <div className={styles.shell}>
+    <div className={screen === 'tokens' ? `${styles.shell} ${styles.shellFixed}` : styles.shell}>
       <header className={styles.header}>
         <Logo />
         <InlineText

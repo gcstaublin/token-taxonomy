@@ -57,14 +57,18 @@ export function EditableCell(props: {
       ref={ref}
       className={styles.cellInner}
       data-editable
+      data-editing={editing ? '' : undefined}
       onClick={(e) => {
         if (editing || (e.target as HTMLElement).closest('button')) return
         cancelled.current = false
         setEditing({})
       }}
     >
-      {editing ? props.editor(done, editing.char, () => cancelled.current) : <span className={styles.display}>{props.display}</span>}
-      {!editing && props.trailing}
+      {/* The cell's own content stays in place, hidden, while the editor lies over
+          it, so the column keeps its width and the table doesn't shift. */}
+      <span className={styles.display}>{props.display}</span>
+      {props.trailing}
+      {editing && <span className={styles.editorOverlay}>{props.editor(done, editing.char, () => cancelled.current)}</span>}
     </span>
   )
 }

@@ -5,6 +5,8 @@
 //   typing a character on a cell   -> edit it, replacing the text with what's typed
 //   Escape in an editor (list shut) -> cancel and return to the cell
 //   Tab / Shift+Tab in an editor   -> commit, move to the next / previous cell
+//   Tab / Shift+Tab anywhere else  -> leave the table (it is one tab stop,
+//                                     as in the WAI-ARIA grid pattern)
 // Cells that hold a plain control (type menu, buttons): Enter focuses it.
 import type { KeyboardEvent } from 'react'
 
@@ -18,6 +20,26 @@ const cellOf = (el: Element | null) => el?.closest(CELL) as HTMLElement | null
 const isEditable = (cell: Element) => cell.querySelector('[data-editable]') !== null
 const isInteractive = (cell: Element) => isEditable(cell) || cell.querySelector(CONTROL) !== null
 
+const TABBABLE = 'a[href], button, input, select, textarea, [tabindex]'
+
+/**
+ * Move focus to the first tab stop after the table (or the last one before it).
+ * React Aria's own exit focuses the table's last control on the way out, which
+ * selects the last row; this goes straight to the destination instead.
+ */
+function leaveGrid(from: HTMLElement, back: boolean): boolean {
+  const grid = from.closest('[role=grid]')
+  if (!grid) return false
+  const stops = [...document.querySelectorAll<HTMLElement>(TABBABLE)].filter(
+    (el) => el.tabIndex >= 0 && !el.matches(':disabled') && !grid.contains(el) && el.checkVisibility(),
+  )
+  const isAfter = (el: HTMLElement) => (grid.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
+  const target = back ? stops.filter((el) => !isAfter(el)).at(-1) : stops.find(isAfter)
+  if (!target) return false
+  target.focus()
+  return true
+}
+
 function enter(cell: HTMLElement, char?: string) {
   if (isEditable(cell)) cell.dispatchEvent(new CustomEvent(START_EDIT, { detail: char }))
   else (cell.querySelector(CONTROL) as HTMLElement | null)?.focus()
@@ -27,7 +49,12 @@ export function onGridKeyDownCapture(e: KeyboardEvent<HTMLElement>) {
   const target = e.target as HTMLElement
 
   if (target.matches(CELL)) {
-    if (e.key === 'Enter' || e.key === 'F2') {
+    if (e.key === 'Tab') {
+      if (leaveGrid(target, e.shiftKey)) {
+        e.preventDefault()
+        e.stopPropagation()
+      }
+    } else if (e.key === 'Enter' || e.key === 'F2') {
       if (!isInteractive(target)) return
       e.preventDefault()
       e.stopPropagation()
@@ -53,11 +80,26 @@ export function onGridKeyDownCapture(e: KeyboardEvent<HTMLElement>) {
   }
 
   if (e.key === 'Tab') {
+    // A plain control in a cell (type menu, buttons) isn't an edit to commit.
+    if (!target.hasAttribute('data-cancel-on-escape')) {
+      if (leaveGrid(target, e.shiftKey)) {
+        e.preventDefault()
+        e.stopPropagation()
+      }
+      return
+    }
     const row = cell.closest('[role=row]')
     if (!row) return
     const cells = [...row.querySelectorAll<HTMLElement>(CELL)].filter(isInteractive)
     const next = cells[cells.indexOf(cell) + (e.shiftKey ? -1 : 1)]
-    if (!next) return // leave the table at the row's edges
+    if (!next) {
+      // At the row's edges, leave the table; the editor commits as it loses focus.
+      if (leaveGrid(target, e.shiftKey)) {
+        e.preventDefault()
+        e.stopPropagation()
+      }
+      return
+    }
     e.preventDefault()
     e.stopPropagation()
     // Tab accepts the highlighted suggestion, as in most autocompletes.

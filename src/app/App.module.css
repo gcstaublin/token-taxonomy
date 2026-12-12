@@ -46,3 +46,12 @@
 .saveError { color: var(--color-text-block); }
 @media (max-width: 900px) { .saved { display: none; } }
 .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+/*
+ * The Tokens screen fills the window exactly and scrolls only its table, so the
+ * name bar, layer tabs, column headings and bottom toolbar stay on screen.
+ * On a short window that would leave too little table, so the page scrolls instead.
+ */
+@media (min-height: 600px) {
+  .shellFixed { height: 100dvh; min-height: 0; overflow: hidden; }
+  .shellFixed .main { min-height: 0; }
+}
