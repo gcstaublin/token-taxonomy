@@ -4,6 +4,7 @@ import { analyze } from '../validate'
 import { resolveType } from '../typeRules'
 import type { Cell, Layer, Project, Token } from '../types'
 import { buildPreset, PRESETS, type PresetDefinition } from '.'
+import { curtisPreset } from './curtis'
 import { primerPreset } from './primer'
 import primerFixture from './primer.fixture.json'
 
@@ -121,5 +122,64 @@ describe('Primer preset', () => {
     const [cells] = placements(project, base, ['color', 'blue', '5'])
     const token: Token = { id: 't', layerId: base.id, cells: cells!, values: {}, status: 'draft' }
     expect(tokenName({ ...project, tokens: [token] }, token)).toBe('base-color-blue-5')
+  })
+})
+
+describe('Curtis preset', () => {
+  const project = buildPreset(curtisPreset, seqId)
+
+  // Every complete name in the article, without its $ and system prefix (esds, aads).
+  const ARTICLE_NAMES = [
+    'color-neutral-42', 'space-1-x', 'color-feedback-background-error', 'font-heading-size-1',
+    'color-background', 'color-text', 'color-border', 'font-weight', 'font-size', 'font-line-height',
+    'color-feedback-success', 'color-action-primary', 'color-text-primary', 'color-background-warning',
+    'color-fill-new', 'color-success', 'color-background-success', 'color-text-success',
+    'color-action-text-secondary-focus', 'color-action-background-secondary-hover-on-light',
+    'color-action-background-secondary-hover-on-dark', 'color-accent-hover-on-dark', 'space-2-x',
+    'input-color-border', 'color-neutral-70', 'input-left-icon-color-fill', 'input-left-icon-size',
+    'input-inline-link-color-text', 'forms-color-border',
+    'ocean-color-primary', 'sands-color-primary', 'sunset-color-secondary', 'ocean-color-heading-text-1',
+    'sands-color-heading-text-1', 'mountain-color-alert-background-success', 'color-background-secondary-on-dark',
+    'consumer-color-promo-clearance', 'font-family-serif', 'ui-controls-color-text-error',
+    'color-feedback-error', 'color-red-36',
+  ]
+  // Names the article itself writes in another order, or with two words in one level.
+  const DOES_NOT_FIT: Record<string, string> = {
+    'marquee-space-inset-2-x-media-query-s': 'two category and scale pairs',
+    'color-visualization-performance-positive': 'two concepts',
+    'font-size-heading-level-1': 'property before concept, and a two-word scale',
+    'font-size-body-small': 'property before concept',
+    'color-forms-text-metadata': 'component group after category',
+    'consumer-color-marquee-text-primary': 'component after category',
+    'consumer-font-family-marquee': 'component last',
+    'shape-tile-corner-radius': 'category before component',
+    'shape-tile-shadow-offset': 'category before component',
+    'consumer-space-tiles-inset-2-x': 'category before component',
+    'shape-tile-corner-radius-default-on-light': 'category before component, in the article’s own “bad” example',
+  }
+
+  const fits = (name: string) => {
+    const segments = name.split('-')
+    // Try every split into words, since many words contain hyphens.
+    const splits = (from: number): string[][] =>
+      from === segments.length ? [[]] : segments.slice(from).flatMap((_, i) => splits(from + i + 1).map((rest) => [segments.slice(from, from + i + 1).join('-'), ...rest]))
+    return project.layers.some((layer) => splits(0).some((words) => placements(project, layer, words).length > 0))
+  }
+
+  it('names every example the article writes in its own level order', () => {
+    expect(ARTICLE_NAMES.filter((name) => !fits(name))).toEqual([])
+  })
+
+  it('cannot name the article examples that break its order, as the preset help says', () => {
+    expect(Object.keys(DOES_NOT_FIT).filter(fits)).toEqual([])
+  })
+
+  it('ships examples from the article that all get a type and export', () => {
+    expect(project.tokens.length).toBeGreaterThan(0)
+    for (const token of project.tokens) {
+      expect(ARTICLE_NAMES).toContain(tokenName(project, token))
+      expect(resolveType(project, token).type, tokenName(project, token)).toBeDefined()
+    }
+    expect(analyze(project).canExport).toBe(true)
   })
 })

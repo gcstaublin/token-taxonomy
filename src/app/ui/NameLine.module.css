@@ -6,6 +6,7 @@
   border: 1px solid var(--color-border-default);
   background: var(--color-bg-raised);
   min-width: 72px;
+  flex: none; /* keep each label whole; a long name scrolls sideways */
 }
 .word {
   font-family: var(--font-family-code); font-size: var(--font-size-name); font-weight: var(--font-weight-medium);
