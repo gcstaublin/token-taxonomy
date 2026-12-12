@@ -318,7 +318,7 @@ function TokenTable(props: {
                   const text = cellText(cell, index) ?? ''
                   const unknown = cell !== undefined && 'unknown' in cell
                   return (
-                    <Cell key={c.columnId} className={styles.td} textValue={text}>
+                    <Cell key={c.columnId} className={styles.td} textValue={text} data-column-id={c.columnId}>
                       <EditableCell
                         label={c.column.label}
                         display={<span className={unknown ? styles.unknown : undefined}>{text}</span>}

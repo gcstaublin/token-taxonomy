@@ -33,6 +33,22 @@ describe('resolving unknown words', () => {
     expect(d.cells.surface).toEqual({ wordId: wordId('surface', 'bg') })
   })
 
+  it('leaves tokens alone when their layer has no such column', () => {
+    const p0 = makeProject({
+      tokens: [
+        tok('base1', 'base', { category: 'orange', ramp: 'orange', step: '100' }),
+        tok('sem1', 'semantic', { category: 'orange', property: 'fill' }),
+      ],
+    })
+    const { project: p, moved, skipped } = moveUnknownWord(p0, 'category', 'surface', 'orange')
+    expect([moved, skipped]).toEqual([1, 1])
+    const base1 = p.tokens.find((t) => t.id === 'base1')!
+    expect(base1.cells.category).toEqual({ unknown: 'orange' })
+    expect(base1.cells.surface).toBeUndefined()
+    expect(analyze(p).tokens.get('base1')!.name).toBe('orange-orange-100')
+    expect(p.tokens.find((t) => t.id === 'sem1')!.cells.surface).toEqual({ unknown: 'orange' })
+  })
+
   it('skips tokens whose target column is already filled', () => {
     const { project: p, moved, skipped } = moveUnknownWord(project(), 'variant', 'surface', 'tertiary')
     expect([moved, skipped]).toEqual([1, 1])

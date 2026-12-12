@@ -11,9 +11,9 @@ export type NamePart = {
   flagged?: boolean
 }
 
-export function NameLine({ parts, label }: { parts: NamePart[]; label?: string }) {
+export function NameLine({ parts, label, className }: { parts: NamePart[]; label?: string; className?: string }) {
   return (
-    <ol className={styles.line} aria-label={label}>
+    <ol className={[styles.line, className].filter(Boolean).join(' ')} aria-label={label}>
       {parts.map((p, i) => (
         <li key={i} className={[styles.block, !p.word && styles.empty].filter(Boolean).join(' ')}>
           <span className={styles.word}>{p.word ?? '​'}</span>

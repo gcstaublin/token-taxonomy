@@ -51,7 +51,7 @@ export function NameBar(props: { project: Project; layer: Layer; analysis: Analy
           <span>{layer.name} names are built from these columns, in this order</span>
         </div>
         <div className={styles.body}>
-          <NameLine parts={columns.map((lc) => ({ column: index.columns.get(lc.columnId)?.label ?? lc.columnId }))} />
+          <NameLine className={styles.line} parts={columns.map((lc) => ({ column: index.columns.get(lc.columnId)?.label ?? lc.columnId }))} />
           <p className={styles.note}>Select a row to see its name word by word, with anything that doesn't fit the taxonomy.</p>
         </div>
       </section>
@@ -71,6 +71,10 @@ export function NameBar(props: { project: Project; layer: Layer; analysis: Analy
   const unknown = unknownWords(project, layer, token.id)
   const rowIssues = props.issues.get(token.id) ?? []
   const others = rowIssues.filter((i) => i.code !== 'unknown-word' && i.code !== 'placeholder')
+  const unknownNote =
+    (unknown.length === 1
+      ? `"${unknown[0]!.text}" isn't a ${unknown[0]!.label} word yet.`
+      : `${unknown.length} words in this name aren't in the taxonomy yet.`) + " Flags don't stop an export."
 
   return (
     <section className={styles.bar} aria-label="Selected token">
@@ -82,24 +86,21 @@ export function NameBar(props: { project: Project; layer: Layer; analysis: Analy
         </span>
       </div>
       <div className={styles.body}>
-        {parts.length ? <NameLine parts={parts} label={a?.name} /> : <p className={styles.note}>This token has no words yet.</p>}
+        {parts.length ? <NameLine className={styles.line} parts={parts} label={a?.name} /> : <p className={styles.note}>This token has no words yet.</p>}
         {(unknown.length > 0 || others.length > 0) && (
           <div className={styles.side}>
             {others.map((i, n) => (
-              <p key={n} className={styles.issue}>
+              <p key={n} className={styles.issue} title={i.message}>
                 <span className={`sev ${i.severity === 'block' ? 'sev-block' : 'sev-flag'}`} aria-hidden />
-                {i.message}
+                <span>{i.message}</span>
               </p>
             ))}
             {unknown.length > 0 && (
               <>
-                <p className={styles.note}>
-                  {unknown.length === 1
-                    ? `"${unknown[0]!.text}" isn't a ${unknown[0]!.label} word yet.`
-                    : `${unknown.length} words in this name aren't in the taxonomy yet.`}{' '}
-                  Flags don't stop an export.
+                <p className={styles.note} title={unknownNote}>
+                  {unknownNote}
                 </p>
-                <ResolveButton project={project} layer={layer} unknown={unknown} tokenName={a?.name ?? ''} />
+                <ResolveButton project={project} layer={layer} unknown={unknown} tokenId={token.id} tokenName={a?.name ?? ''} />
               </>
             )}
           </div>
@@ -107,6 +108,15 @@ export function NameBar(props: { project: Project; layer: Layer; analysis: Analy
       </div>
     </section>
   )
+}
+
+/** Focus a token's cell in the table, or its first cell if that column isn't shown. */
+function focusCell(tokenId: string, columnId: string) {
+  requestAnimationFrame(() => {
+    const row = document.querySelector(`[data-token-id="${CSS.escape(tokenId)}"]`)
+    const cell = row?.querySelector<HTMLElement>(`[data-column-id="${CSS.escape(columnId)}"]`) ?? row?.querySelector<HTMLElement>('[role="gridcell"]')
+    cell?.focus()
+  })
 }
 
 /** A rough closeness, so a likely typo's intended word comes first. */
@@ -121,7 +131,7 @@ function distance(a: string, b: string) {
 
 type Choice = { kind: 'add' } | { kind: 'replace'; wordId?: string } | { kind: 'move'; columnId?: string }
 
-function ResolveButton(props: { project: Project; layer: Layer; unknown: Unknown[]; tokenName: string }) {
+function ResolveButton(props: { project: Project; layer: Layer; unknown: Unknown[]; tokenId: string; tokenName: string }) {
   const [open, setOpen] = useState(false)
   const label = props.unknown.length === 1 ? `Resolve "${props.unknown[0]!.text}"` : `Resolve ${props.unknown.length} words`
   return (
@@ -139,22 +149,34 @@ function ResolveButton(props: { project: Project; layer: Layer; unknown: Unknown
   )
 }
 
-function ResolveList(props: { project: Project; layer: Layer; unknown: Unknown[]; tokenName: string; close: () => void }) {
+function ResolveList(props: { project: Project; layer: Layer; unknown: Unknown[]; tokenId: string; tokenName: string; close: () => void }) {
   const { project, layer, unknown } = props
   const { change } = useProject()
   const key = (u: Unknown) => `${u.columnId}:${u.text}`
   const [choices, setChoices] = useState<Record<string, Choice>>(() => Object.fromEntries(unknown.map((u) => [key(u), { kind: 'add' } as Choice])))
   const [openKey, setOpenKey] = useState(key(unknown[0]!))
 
-  const ready = (c: Choice) => c.kind === 'add' || (c.kind === 'replace' && !!c.wordId) || (c.kind === 'move' && !!c.columnId)
-  const readyCount = unknown.filter((u) => ready(choices[key(u)]!)).length
-  const affected = new Set(unknown.flatMap((u) => unknownWordUsers(project, u.columnId, u.text).map((t) => t.id)))
+  const move = (u: Unknown, columnId: string) => moveUnknownWord(project, u.columnId, columnId, u.text)
+  /** A move only counts if it would change at least one token. */
+  const ready = (u: Unknown, c: Choice) =>
+    c.kind === 'add' || (c.kind === 'replace' && !!c.wordId) || (c.kind === 'move' && !!c.columnId && move(u, c.columnId).moved > 0)
+  const readyCount = unknown.filter((u) => ready(u, choices[key(u)]!)).length
+  /** Tokens each ready choice would change. A move can leave some tokens alone. */
+  const changed = (u: Unknown, c: Choice) => {
+    if (!ready(u, c)) return []
+    const users = unknownWordUsers(project, u.columnId, u.text)
+    if (c.kind !== 'move') return users.map((t) => t.id)
+    const after = move(u, c.columnId!).project
+    return users.filter((t) => after.tokens.find((x) => x.id === t.id)!.cells[u.columnId] === undefined).map((t) => t.id)
+  }
+  const affected = new Set(unknown.flatMap((u) => changed(u, choices[key(u)]!)))
 
   const apply = () => {
     change(readyCount === 1 ? 'Resolve a word' : `Resolve ${readyCount} words`, (p) => {
       let next = p
       for (const u of unknown) {
         const c = choices[key(u)]!
+        if (!ready(u, c)) continue
         if (c.kind === 'add') next = addWord(next, u.columnId, u.text).project
         else if (c.kind === 'replace' && c.wordId) next = replaceUnknownWord(next, u.columnId, u.text, c.wordId)
         else if (c.kind === 'move' && c.columnId) next = moveUnknownWord(next, u.columnId, c.columnId, u.text).project
@@ -162,6 +184,11 @@ function ResolveList(props: { project: Project; layer: Layer; unknown: Unknown[]
       return next
     })
     props.close()
+    // The Resolve button goes away once the words are fixed, so focus would
+    // fall to the page. Put it back on the row, in the first word's cell.
+    const first = unknown[0]!
+    const c = choices[key(first)]!
+    focusCell(props.tokenId, c.kind === 'move' && c.columnId ? c.columnId : first.columnId)
   }
 
   const summary = (u: Unknown, c: Choice) => {
@@ -194,7 +221,7 @@ function ResolveList(props: { project: Project; layer: Layer; unknown: Unknown[]
         const c = choices[k]!
         const users = unknownWordUsers(project, u.columnId, u.text).length
         const words = [...(project.columns.find((col) => col.id === u.columnId)?.words ?? [])].sort((x, y) => distance(u.text, x.text) - distance(u.text, y.text))
-        const targets = layer.columns.filter((lc) => lc.columnId !== u.columnId).map((lc) => project.columns.find((col) => col.id === lc.columnId)!).filter(Boolean)
+        const targets = layer.columns.filter((lc) => lc.columnId !== u.columnId && !lc.hidden).map((lc) => project.columns.find((col) => col.id === lc.columnId)!).filter(Boolean)
         const isOpen = openKey === k
         const set = (next: Choice) => setChoices((all) => ({ ...all, [k]: next }))
         return (
@@ -250,6 +277,12 @@ function ResolveList(props: { project: Project; layer: Layer; unknown: Unknown[]
                       options={targets.map((col) => ({ id: col.id, label: col.label }))}
                       onChange={(columnId) => set({ kind: 'move', columnId })}
                     />
+                  )}
+                  {c.kind === 'move' && c.columnId && move(u, c.columnId).skipped > 0 && (
+                    <span className={styles.hint}>
+                      {move(u, c.columnId).skipped} token{move(u, c.columnId).skipped === 1 ? ' keeps' : 's keep'} it: no empty{' '}
+                      {project.columns.find((x) => x.id === c.columnId)?.label} there
+                    </span>
                   )}
                 </div>
               </RadioGroup>

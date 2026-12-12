@@ -137,13 +137,15 @@ export function replaceUnknownWord(p: Project, columnId: string, text: string, w
 }
 
 /**
- * Move an unknown word to another column, in every token that uses it and has
- * that column empty. It becomes a known word there if the column has it.
- * Tokens whose target cell is already filled are left alone.
+ * Move an unknown word to another column, in every token that uses it, whose
+ * layer has that column, and whose cell there is empty. It becomes a known word
+ * there if the column has it. Other tokens are left alone and counted as skipped,
+ * so a word never moves into a column its token's layer doesn't name.
  */
 export function moveUnknownWord(p: Project, fromColumnId: string, toColumnId: string, text: string): { project: Project; moved: number; skipped: number } {
   const users = unknownWordUsers(p, fromColumnId, text)
-  const movable = new Set(users.filter((t) => t.cells[toColumnId] === undefined).map((t) => t.id))
+  const layersWithTarget = new Set(p.layers.filter((l) => l.columns.some((lc) => lc.columnId === toColumnId)).map((l) => l.id))
+  const movable = new Set(users.filter((t) => layersWithTarget.has(t.layerId) && t.cells[toColumnId] === undefined).map((t) => t.id))
   if (!movable.size || fromColumnId === toColumnId) return { project: p, moved: 0, skipped: users.length }
   const word = findWord(p, toColumnId, text)
   const cell: Cell = word ? { wordId: word.id } : { unknown: norm(text) }

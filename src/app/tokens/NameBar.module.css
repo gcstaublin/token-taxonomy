@@ -1,17 +1,30 @@
+/*
+ * The bar keeps one height whatever row is selected, so the table below never
+ * moves while you arrow through it. A long name scrolls sideways instead of
+ * wrapping, and the problems beside it scroll within the same height.
+ */
 .bar {
-  min-height: 140px;
-  padding: var(--space-5) var(--space-6) var(--space-5);
+  height: 140px;
+  padding: var(--space-5) var(--space-6);
   border-bottom: 1px solid var(--color-border-subtle);
   background: var(--color-bg-subtle);
+  overflow: hidden;
 }
-.top { display: flex; align-items: baseline; gap: var(--space-4); font-size: var(--font-size-sm); color: var(--color-text-faint); margin-bottom: var(--space-4); }
+.top { display: flex; align-items: baseline; gap: var(--space-4); height: 18px; font-size: var(--font-size-sm); color: var(--color-text-faint); margin-bottom: var(--space-4); white-space: nowrap; overflow: hidden; }
 .name { font-size: var(--font-size-md); font-weight: var(--font-weight-medium); color: var(--color-text-strong); }
 .none { color: var(--color-text-muted); font-weight: var(--font-weight-medium); }
-.body { display: flex; align-items: stretch; gap: var(--space-7); }
-.side { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: var(--space-3); padding-left: var(--space-6); border-left: 1px solid var(--color-border-default); max-width: 460px; }
+.body { display: flex; align-items: stretch; gap: var(--space-7); height: 78px; }
+.line { flex: 0 1 auto; min-width: 0; flex-wrap: nowrap; padding-bottom: 1px; overflow-x: auto; overflow-y: hidden; align-self: flex-start; }
+.side {
+  display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: var(--space-2);
+  flex: 1 1 280px; min-width: 240px; max-width: 460px; overflow-y: auto;
+  padding-left: var(--space-6); border-left: 1px solid var(--color-border-default);
+}
 .note { margin: 0; color: var(--color-text-muted); font-size: var(--font-size-md); align-self: center; max-width: 52ch; }
-.side .note { align-self: auto; }
+.side .note, .issue { align-self: stretch; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: none; }
 .issue { margin: 0; display: flex; align-items: center; gap: var(--space-3); color: var(--color-text-default); }
+.issue > span:last-child { overflow: hidden; text-overflow: ellipsis; }
+.side > :global(button) { flex: none; }
 
 .popover { background: var(--color-bg-raised); border: 1px solid var(--color-border-strong); box-shadow: var(--shadow-popover); color: var(--color-text-default); font-size: var(--font-size-md); }
 .popover[data-entering] { animation: pop var(--duration-fast) var(--easing-out); }
