@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { tokenName } from '../naming'
 import { analyze } from '../validate'
+import { matchNames } from '../pasteNames'
 import { resolveType } from '../typeRules'
 import type { Cell, Layer, Project, Token } from '../types'
 import { buildPreset, PRESETS, type PresetDefinition } from '.'
@@ -117,6 +118,20 @@ describe('Primer preset', () => {
     expect(canExport).toBe(true)
   })
 
+  it('pastes every Primer name as known words, in CSS or dotted form', () => {
+    const problems: string[] = []
+    for (const layer of project.layers) {
+      const paths = tokens.filter(([tier]) => tier === layer.name).map(([, path]) => path)
+      for (const names of [paths.map((p) => p.split('.').join('-')), paths]) {
+        for (const m of matchNames(project, layer.id, names)) {
+          const expected = m.input.split('.').join('-')
+          if (m.name !== expected || m.dropped.length || m.cells.some((c) => c.kind !== 'word')) problems.push(`${layer.name}: ${m.input} → ${m.name}`)
+        }
+      }
+    }
+    expect(problems).toEqual([])
+  })
+
   it('names tokens the way Primer writes them in CSS', () => {
     const base = layerByName.get('base')!
     const [cells] = placements(project, base, ['color', 'blue', '5'])
@@ -172,6 +187,22 @@ describe('Curtis preset', () => {
 
   it('cannot name the article examples that break its order, as the preset help says', () => {
     expect(Object.keys(DOES_NOT_FIT).filter(fits)).toEqual([])
+  })
+
+  it('pastes the article’s names with hyphenated words kept whole', () => {
+    const layer = (name: string) => project.layers.find((l) => l.name === name)!.id
+    const words = (layerName: string, name: string) => {
+      const [m] = matchNames(project, layer(layerName), [name])
+      expect(m!.cells.every((c) => c.kind === 'word'), name).toBe(true)
+      return m!.cells.map((c) => c.text)
+    }
+    expect(words('component', 'input-left-icon-color-fill')).toEqual(['input', 'left-icon', 'color', 'fill'])
+    expect(words('component', 'ui-controls-color-text-error')).toEqual(['ui-controls', 'color', 'text', 'error'])
+    expect(words('semantic', 'color-action-background-secondary-hover-on-dark')).toEqual(['color', 'action', 'background', 'secondary', 'hover', 'on-dark'])
+    expect(words('semantic', 'font-line-height')).toEqual(['font', 'line-height'])
+    expect(words('generic', 'space-quarter-x')).toEqual(['space', 'quarter-x'])
+    expect(words('semantic', 'consumer-color-promo-clearance')).toEqual(['consumer', 'color', 'promo', 'clearance'])
+    expect(words('semantic', 'credit-card-space-2-x')).toEqual(['credit-card', 'space', '2-x'])
   })
 
   it('ships examples from the article that all get a type and export', () => {
