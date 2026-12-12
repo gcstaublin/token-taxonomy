@@ -1,0 +1,196 @@
+import { describe, expect, it } from 'vitest'
+import {
+  addColumn,
+  addLayerColumn,
+  addToken,
+  addWord,
+  aliasesTo,
+  analyze,
+  blankProject,
+  commit,
+  copyLayer,
+  createHistory,
+  duplicateToken,
+  layersUsingColumn,
+  moveLayerColumn,
+  moveTokens,
+  parseProject,
+  redo,
+  redoLabel,
+  removeColumn,
+  removeLayer,
+  removeLayerColumn,
+  removeTokens,
+  removeWord,
+  renameWord,
+  resolveType,
+  serializeProject,
+  setCellText,
+  setNamespace,
+  tokenName,
+  undo,
+  undoLabel,
+  updateLayerColumn,
+  wordUsage,
+  type IdMaker,
+} from './index'
+import { makeProject, tok, wordId } from './fixtures'
+
+const ids = (): IdMaker => {
+  let n = 0
+  return (prefix) => `${prefix}-${++n}`
+}
+
+const names = (p: ReturnType<typeof makeProject>) => p.tokens.map((t) => tokenName(p, t))
+
+describe('words', () => {
+  it('adding a word clears matching unknown cells in that column only', () => {
+    const p = makeProject({
+      tokens: [
+        tok('a', 'semantic', { category: 'color', variant: 'tertiary' }),
+        tok('b', 'semantic', { category: 'color', state: 'tertiary' }),
+      ],
+    })
+    const { project, wordId: id } = addWord(p, 'variant', ' tertiary ', ids())
+    expect(id).toBe('word-1')
+    expect(project.tokens[0]!.cells.variant).toEqual({ wordId: 'word-1' })
+    expect(project.tokens[1]!.cells.state).toEqual({ unknown: 'tertiary' })
+    expect(analyze(project).issues.filter((i) => i.tokenId === 'a' && i.code === 'unknown-word')).toEqual([])
+  })
+
+  it('does not add a word twice', () => {
+    const p = makeProject()
+    expect(addWord(p, 'variant', 'primary').project).toBe(p)
+  })
+
+  it('renames every token using a word, and refuses a clash', () => {
+    const p = makeProject({ tokens: [tok('a', 'semantic', { category: 'color', variant: 'primary' })] })
+    expect(names(renameWord(p, 'variant', wordId('variant', 'primary'), 'brand'))).toEqual(['color-brand'])
+    expect(renameWord(p, 'variant', wordId('variant', 'primary'), 'secondary')).toBe(p)
+  })
+
+  it('removing a word keeps its text on tokens as an unknown word, and removes rules that depend on it', () => {
+    const p = makeProject({ tokens: [tok('a', 'semantic', { category: 'border', property: 'width' })] })
+    expect(wordUsage(p, 'property', wordId('property', 'width'))).toBe(1)
+    const next = removeWord(p, 'property', wordId('property', 'width'))
+    expect(next.tokens[0]!.cells.property).toEqual({ unknown: 'width' })
+    expect(names(next)).toEqual(['border-width'])
+    expect(next.typeRules.map((r) => r.id)).not.toContain('r-border-width')
+    expect(resolveType(next, next.tokens[0]!).type).toBe('border')
+  })
+})
+
+describe('columns and layers', () => {
+  it('only removes a column no layer uses', () => {
+    const p = makeProject()
+    expect(layersUsingColumn(p, 'state').map((l) => l.id)).toEqual(['semantic', 'component'])
+    expect(removeColumn(p, 'state')).toBe(p)
+    const { project, columnId } = addColumn(p, 'density', ids())
+    expect(removeColumn(project, columnId).columns).toHaveLength(p.columns.length)
+  })
+
+  it('reorders, hides and removes a layer column, changing names but keeping words', () => {
+    const p = makeProject({ tokens: [tok('a', 'semantic', { category: 'color', variant: 'primary', state: 'hover' })] })
+    expect(names(moveLayerColumn(p, 'semantic', 'state', -1))).toEqual(['color-primary-hover'])
+    const moved = moveLayerColumn(moveLayerColumn(p, 'semantic', 'state', -1), 'semantic', 'state', -1)
+    expect(names(moved)).toEqual(['color-hover-primary'])
+    expect(names(updateLayerColumn(p, 'semantic', 'state', { hidden: true }))).toEqual(['color-primary'])
+    const removed = removeLayerColumn(p, 'semantic', 'state')
+    expect(names(removed)).toEqual(['color-primary'])
+    expect(names(addLayerColumn(removed, 'semantic', 'state'))).toEqual(['color-primary-hover'])
+  })
+
+  it('copies a layer right after its source', () => {
+    const p = makeProject()
+    const { project, layerId } = copyLayer(p, 'semantic', 'brand', ids())
+    expect(project.layers.map((l) => l.id)).toEqual(['base', 'semantic', layerId, 'component'])
+    expect(project.layers[2]!.columns).toEqual(p.layers[1]!.columns)
+    expect(project.layers[2]!.columns).not.toBe(p.layers[1]!.columns)
+  })
+
+  it('removes a layer with its tokens, but never the last layer', () => {
+    const p = makeProject({ tokens: [tok('a', 'base', { category: 'color' }), tok('b', 'semantic', { category: 'color' })] })
+    expect(removeLayer(p, 'base').tokens.map((t) => t.id)).toEqual(['b'])
+    expect(removeLayer(blankProject(), blankProject().layers[0]!.id).layers).toHaveLength(1)
+  })
+
+  it('sets and clears the namespace', () => {
+    const p = setNamespace(makeProject(), ' ds ')
+    expect(p.namespace).toBe('ds')
+    expect('namespace' in setNamespace(p, '')).toBe(false)
+  })
+})
+
+describe('tokens', () => {
+  it('adds and duplicates below the given row', () => {
+    const p = makeProject({ tokens: [tok('a', 'semantic', {}), tok('b', 'semantic', {})] })
+    const make = ids()
+    const added = addToken(p, 'semantic', 'a', make)
+    expect(added.project.tokens.map((t) => t.id)).toEqual(['a', 'tok-1', 'b'])
+    const dup = duplicateToken({ ...p, tokens: [tok('a', 'semantic', { category: 'color' }, { status: 'approved' })] }, 'a', make)
+    expect(dup.project.tokens[1]).toMatchObject({ id: 'tok-2', status: 'draft', cells: { category: { wordId: 'category:color' } } })
+  })
+
+  it('reorders', () => {
+    const p = makeProject({ tokens: ['a', 'b', 'c', 'd'].map((id) => tok(id, 'semantic', {})) })
+    expect(moveTokens(p, ['d'], 'b', 'before').tokens.map((t) => t.id)).toEqual(['a', 'd', 'b', 'c'])
+    expect(moveTokens(p, ['a', 'b'], 'c', 'after').tokens.map((t) => t.id)).toEqual(['c', 'a', 'b', 'd'])
+  })
+
+  it('finds aliases before deleting, and forgets deleted export names', () => {
+    const p = makeProject({
+      tokens: [tok('a', 'base', {}), tok('b', 'semantic', {}, { value: { kind: 'alias', tokenId: 'a' } })],
+      lastExportedNames: { a: 'x', b: 'y' },
+    })
+    expect(aliasesTo(p, ['a']).map((t) => t.id)).toEqual(['b'])
+    expect(removeTokens(p, ['a']).lastExportedNames).toEqual({ b: 'y' })
+  })
+
+  it('sets a cell from text', () => {
+    const p = makeProject({ tokens: [tok('a', 'semantic', {})] })
+    expect(setCellText(p, 'a', 'variant', 'primary').tokens[0]!.cells.variant).toEqual({ wordId: 'variant:primary' })
+    expect(setCellText(p, 'a', 'variant', 'brand').tokens[0]!.cells.variant).toEqual({ unknown: 'brand' })
+    expect(setCellText(setCellText(p, 'a', 'variant', 'brand'), 'a', 'variant', ' ').tokens[0]!.cells).toEqual({})
+  })
+})
+
+describe('project file', () => {
+  it('round-trips', () => {
+    const p = makeProject({ tokens: [tok('a', 'semantic', { category: 'color' })] })
+    expect(parseProject(serializeProject(p))).toEqual({ ok: true, project: p })
+  })
+
+  it.each([
+    ['not json', 'nope', 'valid JSON'],
+    ['token json', JSON.stringify({ color: { $type: 'color', $value: '#fff' } }), 'token file'],
+    ['missing layers', JSON.stringify({ kind: 'token-taxonomy-project', project: { formatVersion: 1, name: 'x' } }), 'token file'],
+    ['bad token', serializeProject({ ...makeProject(), tokens: [{ id: 'a' } as never] }), 'token is malformed'],
+    ['newer', serializeProject({ ...makeProject(), formatVersion: 99 }), 'newer version'],
+  ])('rejects %s', (_, text, message) => {
+    const r = parseProject(text)
+    expect(r.ok).toBe(false)
+    if (!r.ok) expect(r.error).toContain(message)
+  })
+})
+
+describe('history', () => {
+  it('undoes and redoes with labels', () => {
+    let h = createHistory(1)
+    h = commit(h, 2, 'two')
+    h = commit(h, 3, 'three')
+    expect(undoLabel(h)).toBe('three')
+    h = undo(h)
+    expect(h.present).toBe(2)
+    expect(redoLabel(h)).toBe('three')
+    h = undo(h)
+    expect(undoLabel(h)).toBeUndefined()
+    h = redo(redo(h))
+    expect(h.present).toBe(3)
+    expect(commit(undo(h), 4, 'four').future).toEqual([])
+  })
+
+  it('ignores a change that changes nothing', () => {
+    const h = createHistory({ a: 1 })
+    expect(commit(h, h.present, 'noop')).toBe(h)
+  })
+})

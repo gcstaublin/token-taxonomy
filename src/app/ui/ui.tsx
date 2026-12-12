@@ -1,0 +1,224 @@
+// Small styled wrappers over React Aria Components. Behavior comes from
+// React Aria; the look comes from ui.module.css and the token variables.
+
+import { useState, type ReactNode } from 'react'
+import {
+  Button as AriaButton,
+  Checkbox as AriaCheckbox,
+  Dialog,
+  Heading,
+  Input,
+  Label,
+  ListBox,
+  ListBoxItem,
+  Menu,
+  MenuItem,
+  MenuTrigger,
+  Modal,
+  ModalOverlay,
+  Popover,
+  Select as AriaSelect,
+  SelectValue,
+  TextField,
+  type ButtonProps,
+  type Key,
+} from 'react-aria-components'
+import styles from './ui.module.css'
+
+type Variant = 'default' | 'primary' | 'quiet' | 'danger'
+
+export function Button({
+  variant = 'default',
+  size,
+  className,
+  ...props
+}: Omit<ButtonProps, 'className'> & { variant?: Variant; size?: 'small'; className?: string }) {
+  return (
+    <AriaButton
+      {...props}
+      className={[styles.button, styles[variant], size === 'small' && styles.small, className].filter(Boolean).join(' ')}
+    />
+  )
+}
+
+/**
+ * A text field that commits on Enter or blur and reverts on Escape, for
+ * renaming things in place. Each commit is one undo step.
+ */
+export function InlineText(props: {
+  value: string
+  onCommit: (value: string) => void
+  label: string
+  showLabel?: boolean
+  placeholder?: string
+  /** Return a message to refuse the value, such as a duplicate word. */
+  validate?: (value: string) => string | undefined
+  className?: string
+  code?: boolean
+  autoFocus?: boolean
+  title?: string
+}) {
+  const [draft, setDraft] = useState<string | null>(null)
+  const text = draft ?? props.value
+  const error = draft !== null && draft.trim() !== props.value ? props.validate?.(draft.trim()) : undefined
+  const finish = () => {
+    if (draft !== null && !error && draft.trim() !== props.value) props.onCommit(draft.trim())
+    setDraft(null)
+  }
+  return (
+    <TextField
+      aria-label={props.showLabel ? undefined : props.label}
+      value={text}
+      onChange={setDraft}
+      onBlur={finish}
+      isInvalid={!!error}
+      autoFocus={props.autoFocus}
+      className={[styles.inline, props.className].filter(Boolean).join(' ')}
+    >
+      {props.showLabel && <Label className={styles.label}>{props.label}</Label>}
+      <Input
+        className={[styles.input, props.code && styles.code].filter(Boolean).join(' ')}
+        placeholder={props.placeholder}
+        title={error ?? props.title}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') finish()
+          if (e.key === 'Escape') setDraft(null)
+        }}
+      />
+      {error && <span className={styles.error}>{error}</span>}
+    </TextField>
+  )
+}
+
+/** A field for adding a new item: type, press Enter, and it clears for the next one. */
+export function AddField(props: { label: string; placeholder: string; onAdd: (value: string) => void; validate?: (v: string) => string | undefined }) {
+  const [text, setText] = useState('')
+  const error = text.trim() ? props.validate?.(text.trim()) : undefined
+  return (
+    <TextField aria-label={props.label} value={text} onChange={setText} isInvalid={!!error} className={styles.inline}>
+      <Input
+        className={`${styles.input} ${styles.add}`}
+        placeholder={props.placeholder}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' && text.trim() && !error) {
+            props.onAdd(text.trim())
+            setText('')
+          }
+        }}
+      />
+      {error && <span className={styles.error}>{error}</span>}
+    </TextField>
+  )
+}
+
+export function Select<T extends string>(props: {
+  label: string
+  showLabel?: boolean
+  value: T | null
+  options: { id: T; label: ReactNode; textValue?: string }[]
+  onChange: (value: T) => void
+  placeholder?: string
+  className?: string
+  quiet?: boolean
+}) {
+  return (
+    <AriaSelect
+      aria-label={props.showLabel ? undefined : props.label}
+      selectedKey={props.value}
+      onSelectionChange={(k: Key | null) => k !== null && props.onChange(k as T)}
+      placeholder={props.placeholder}
+      className={[styles.select, props.className].filter(Boolean).join(' ')}
+    >
+      {props.showLabel && <Label className={styles.label}>{props.label}</Label>}
+      <AriaButton className={[styles.input, styles.selectButton, props.quiet && styles.quietSelect].filter(Boolean).join(' ')}>
+        <SelectValue className={styles.selectValue} />
+        <span aria-hidden className={styles.chevron}>▾</span>
+      </AriaButton>
+      <Popover className={styles.popover}>
+        <ListBox className={styles.listbox}>
+          {props.options.map((o) => (
+            <ListBoxItem key={o.id} id={o.id} textValue={o.textValue ?? (typeof o.label === 'string' ? o.label : o.id)} className={styles.option}>
+              {o.label}
+            </ListBoxItem>
+          ))}
+        </ListBox>
+      </Popover>
+    </AriaSelect>
+  )
+}
+
+export function Checkbox(props: { isSelected: boolean; onChange: (v: boolean) => void; children: ReactNode; className?: string }) {
+  return (
+    <AriaCheckbox isSelected={props.isSelected} onChange={props.onChange} className={[styles.checkbox, props.className].filter(Boolean).join(' ')}>
+      <span className={styles.box} aria-hidden>
+        {props.isSelected ? '✓' : ''}
+      </span>
+      {props.children}
+    </AriaCheckbox>
+  )
+}
+
+export type MenuAction = { id: string; label: string; onAction: () => void; danger?: boolean; disabled?: boolean }
+
+export function MenuButton(props: { label: string; children: ReactNode; items: MenuAction[]; variant?: Variant; size?: 'small' }) {
+  return (
+    <MenuTrigger>
+      <Button aria-label={props.label} variant={props.variant ?? 'quiet'} size={props.size}>
+        {props.children}
+      </Button>
+      <Popover className={styles.popover} placement="bottom end">
+        <Menu
+          className={styles.listbox}
+          disabledKeys={props.items.filter((i) => i.disabled).map((i) => i.id)}
+          onAction={(k) => props.items.find((i) => i.id === k)?.onAction()}
+        >
+          {props.items.map((i) => (
+            <MenuItem key={i.id} id={i.id} className={[styles.option, i.danger && styles.dangerText].filter(Boolean).join(' ')}>
+              {i.label}
+            </MenuItem>
+          ))}
+        </Menu>
+      </Popover>
+    </MenuTrigger>
+  )
+}
+
+export function ModalDialog(props: { isOpen: boolean; onClose: () => void; title: string; children: ReactNode; wide?: boolean }) {
+  return (
+    <ModalOverlay isOpen={props.isOpen} onOpenChange={(open) => !open && props.onClose()} isDismissable className={styles.overlay}>
+      <Modal className={[styles.modal, props.wide && styles.wide].filter(Boolean).join(' ')}>
+        <Dialog className={styles.dialog}>
+          <Heading slot="title" className={styles.dialogTitle}>
+            {props.title}
+          </Heading>
+          {props.children}
+        </Dialog>
+      </Modal>
+    </ModalOverlay>
+  )
+}
+
+type ConfirmOptions = { title: string; message: ReactNode; confirmLabel: string; danger?: boolean }
+
+/** `const [confirm, confirmDialog] = useConfirm()`; render confirmDialog, then `if (await confirm({...}))`. */
+export function useConfirm(): [(o: ConfirmOptions) => Promise<boolean>, ReactNode] {
+  const [pending, setPending] = useState<(ConfirmOptions & { resolve: (v: boolean) => void }) | null>(null)
+  const close = (v: boolean) => {
+    pending?.resolve(v)
+    setPending(null)
+  }
+  const dialog = (
+    <ModalDialog isOpen={!!pending} onClose={() => close(false)} title={pending?.title ?? ''}>
+      <div className={styles.dialogBody}>{pending?.message}</div>
+      <div className={styles.dialogActions}>
+        <Button onPress={() => close(false)}>Cancel</Button>
+        <Button variant={pending?.danger ? 'danger' : 'primary'} onPress={() => close(true)} autoFocus>
+          {pending?.confirmLabel}
+        </Button>
+      </div>
+    </ModalDialog>
+  )
+  return [(o) => new Promise((resolve) => setPending({ ...o, resolve })), dialog]
+}
+
+export { styles as uiStyles }

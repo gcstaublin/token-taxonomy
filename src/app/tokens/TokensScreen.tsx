@@ -1,0 +1,582 @@
+import { useMemo, useState } from 'react'
+import {
+  Button as AriaButton,
+  Cell,
+  Column,
+  Dialog,
+  DialogTrigger,
+  Popover,
+  Row,
+  Tab,
+  Table,
+  TableBody,
+  TableHeader,
+  TabList,
+  Tabs,
+  TextArea,
+  TextField,
+  Label,
+  useDragAndDrop,
+} from 'react-aria-components'
+import {
+  addToken,
+  addWord,
+  aliasesTo,
+  analyze,
+  cellText,
+  DEFAULT_MODE,
+  duplicateToken,
+  indexProject,
+  moveTokens,
+  removeTokens,
+  setCellText,
+  setValue,
+  TOKEN_TYPES,
+  updateToken,
+  type Analysis,
+  type Column as TaxColumn,
+  type Issue,
+  type Layer,
+  type Project,
+  type Token,
+  type TokenType,
+} from '../../core'
+import { useProject } from '../store'
+import { Button, Checkbox, InlineText, MenuButton, ModalDialog, Select, useConfirm } from '../ui/ui'
+import { EditableCell, TextEditor, type Suggestion } from './cells'
+import { onGridKeyDownCapture } from './editKeys'
+import { formatValue, parseValueText } from './valueText'
+import styles from './TokensScreen.module.css'
+
+export type Filter = 'all' | 'attention' | 'blocking' | 'placeholders'
+
+const FILTERS: { id: Filter; label: string }[] = [
+  { id: 'all', label: 'All tokens' },
+  { id: 'attention', label: 'Flagged or blocking' },
+  { id: 'blocking', label: 'Blocking export' },
+  { id: 'placeholders', label: 'Placeholders' },
+]
+
+function issuesByToken(analysis: Analysis) {
+  const m = new Map<string, Issue[]>()
+  for (const i of analysis.issues) m.set(i.tokenId, [...(m.get(i.tokenId) ?? []), i])
+  return m
+}
+
+/** A link to the table, opened on a layer and filter: `#tokens?layer=…&filter=blocking`. */
+export function tokensLink(layerId?: string, filter?: Filter) {
+  const q = new URLSearchParams()
+  if (layerId) q.set('layer', layerId)
+  if (filter) q.set('filter', filter)
+  return `#tokens${q.size ? `?${q}` : ''}`
+}
+
+export function TokensScreen({ params = '' }: { params?: string }) {
+  const { project, change } = useProject()
+  const query = new URLSearchParams(params)
+  const [layerId, setLayerId] = useState(query.get('layer') ?? project.layers[0]!.id)
+  const [filter, setFilter] = useState<Filter>(FILTERS.some((f) => f.id === query.get('filter')) ? (query.get('filter') as Filter) : 'all')
+  const [detailsFor, setDetailsFor] = useState<string>()
+  const [confirm, confirmDialog] = useConfirm()
+
+  const layer = project.layers.find((l) => l.id === layerId) ?? project.layers[0]!
+  const analysis = useMemo(() => analyze(project), [project])
+  const issues = useMemo(() => issuesByToken(analysis), [analysis])
+
+  const matches = (t: Token) => {
+    const list = issues.get(t.id) ?? []
+    switch (filter) {
+      case 'all':
+        return true
+      case 'attention':
+        return list.length > 0
+      case 'blocking':
+        return list.some((i) => i.severity === 'block')
+      case 'placeholders':
+        return list.some((i) => i.code === 'placeholder')
+    }
+  }
+  const layerTokens = project.tokens.filter((t) => t.layerId === layer.id)
+  const rows = layerTokens.filter(matches)
+
+  const blocking = new Set(analysis.issues.filter((i) => i.severity === 'block').map((i) => i.tokenId)).size
+  const flagged = new Set(analysis.issues.filter((i) => i.severity === 'flag' && i.code !== 'placeholder').map((i) => i.tokenId)).size
+
+  const deleteToken = async (id: string) => {
+    const dependents = aliasesTo(project, [id])
+    if (dependents.length) {
+      const ok = await confirm({
+        title: 'Delete this token?',
+        message: (
+          <>
+            <p>
+              {dependents.length} token{dependents.length === 1 ? ' points' : 's point'} to it and will block export until you change{' '}
+              {dependents.length === 1 ? 'it' : 'them'}:
+            </p>
+            <ul>
+              {dependents.map((t) => (
+                <li key={t.id}>
+                  <code>{analysis.tokens.get(t.id)?.name || '(no name)'}</code>
+                </li>
+              ))}
+            </ul>
+          </>
+        ),
+        confirmLabel: 'Delete',
+        danger: true,
+      })
+      if (!ok) return
+    }
+    change('Delete token', (p) => removeTokens(p, [id]))
+  }
+
+  return (
+    <div className={styles.screen}>
+      <div className={styles.toolbar}>
+        <Tabs selectedKey={layer.id} onSelectionChange={(k) => setLayerId(String(k))}>
+          <TabList aria-label="Layers" className={styles.tabs}>
+            {project.layers.map((l) => {
+              const count = project.tokens.filter((t) => t.layerId === l.id).length
+              return (
+                <Tab key={l.id} id={l.id} className={styles.tab}>
+                  {l.name || '(unnamed layer)'} <span className={styles.count}>{count}</span>
+                </Tab>
+              )
+            })}
+          </TabList>
+        </Tabs>
+        <div className={styles.summary}>
+          <span>{project.tokens.length} tokens</span>
+          {blocking > 0 && <span className={styles.blockText}>⛔ {blocking} blocking export</span>}
+          {flagged > 0 && <span className={styles.flagText}>⚑ {flagged} flagged</span>}
+          {analysis.placeholderCount > 0 && (
+            <span className={styles.placeholderText}>
+              <span className={styles.swatch} style={{ background: 'var(--color-fill-placeholder)' }} aria-hidden /> {analysis.placeholderCount}{' '}
+              placeholder{analysis.placeholderCount === 1 ? '' : 's'}
+            </span>
+          )}
+          <Select label="Show" value={filter} options={FILTERS} onChange={setFilter} />
+        </div>
+      </div>
+
+      {layer.columns.length === 0 ? (
+        <div className={styles.emptyLayer}>
+          <p>
+            The <strong>{layer.name}</strong> layer has no columns yet, so its tokens can't have names.
+          </p>
+          <p>
+            <a href="#taxonomy">Add columns on the Taxonomy screen</a>, then come back to add tokens.
+          </p>
+        </div>
+      ) : (
+        <>
+          <TokenTable
+            project={project}
+            layer={layer}
+            rows={rows}
+            analysis={analysis}
+            issues={issues}
+            onDetails={setDetailsFor}
+            onDelete={deleteToken}
+            filtered={filter !== 'all'}
+          />
+          <div className={styles.below}>
+            <Button onPress={() => change('Add token', (p) => addToken(p, layer.id, layerTokens.at(-1)?.id).project)}>+ Add token</Button>
+            {filter !== 'all' && rows.length < layerTokens.length && (
+              <span className={styles.muted}>
+                Showing {rows.length} of {layerTokens.length}.{' '}
+                <AriaButton className={styles.linkButton} onPress={() => setFilter('all')}>
+                  Show all
+                </AriaButton>
+              </span>
+            )}
+          </div>
+        </>
+      )}
+
+      {detailsFor && project.tokens.some((t) => t.id === detailsFor) && (
+        <DetailsDialog tokenId={detailsFor} analysis={analysis} issues={issues.get(detailsFor) ?? []} onClose={() => setDetailsFor(undefined)} />
+      )}
+      {confirmDialog}
+    </div>
+  )
+}
+
+function TokenTable(props: {
+  project: Project
+  layer: Layer
+  rows: Token[]
+  analysis: Analysis
+  issues: Map<string, Issue[]>
+  onDetails: (id: string) => void
+  onDelete: (id: string) => void
+  filtered: boolean
+}) {
+  const { project, layer, analysis } = props
+  const { change } = useProject()
+  const index = useMemo(() => indexProject(project), [project])
+  const columns = layer.columns
+    .filter((lc) => !lc.hidden)
+    .map((lc) => ({ ...lc, column: index.columns.get(lc.columnId) }))
+    .filter((c): c is typeof c & { column: TaxColumn } => !!c.column)
+
+  const { dragAndDropHooks } = useDragAndDrop({
+    getItems: (keys) => [...keys].map((key) => ({ 'text/plain': String(key) })),
+    onReorder: (e) => change('Reorder tokens', (p) => moveTokens(p, [...e.keys].map(String), String(e.target.key), e.target.dropPosition === 'before' ? 'before' : 'after')),
+  })
+
+  const nameForId = (id: string) => analysis.tokens.get(id)?.name
+  const idForName = (name: string) => [...analysis.tokens.values()].find((t) => t.name === name)?.token.id
+
+  return (
+    <div className={styles.tableWrap} onKeyDownCapture={onGridKeyDownCapture}>
+      <Table aria-label={`${layer.name} tokens`} className={styles.table} dragAndDropHooks={dragAndDropHooks} keyboardNavigationBehavior="tab">
+        <TableHeader>
+          <Column className={styles.th}>
+            <span className={styles.srOnly}>Reorder</span>
+          </Column>
+          {columns.map((c, i) => (
+            <Column key={c.columnId} id={c.columnId} isRowHeader={i === 0} className={styles.th}>
+              <span title={c.column.help}>
+                {c.column.label}
+                {c.required && <span className={styles.required} aria-label="required"> *</span>}
+              </span>
+            </Column>
+          ))}
+          <Column className={styles.th}>Name</Column>
+          <Column className={styles.th}>Type</Column>
+          <Column className={styles.th}>Value</Column>
+          <Column className={styles.th}>Description</Column>
+          <Column className={styles.th}>Status</Column>
+          <Column className={styles.th}>
+            <span className={styles.srOnly}>Problems</span>
+          </Column>
+          <Column className={styles.th}>
+            <span className={styles.srOnly}>Actions</span>
+          </Column>
+        </TableHeader>
+        <TableBody
+          renderEmptyState={() => (
+            <p className={styles.empty}>{props.filtered ? 'Nothing matches this filter.' : 'No tokens in this layer yet. Add one below.'}</p>
+          )}
+        >
+          {props.rows.map((token) => {
+            const a = analysis.tokens.get(token.id)
+            const rowIssues = props.issues.get(token.id) ?? []
+            const blocked = rowIssues.some((i) => i.severity === 'block')
+            const type = a?.type.type
+            const value = token.values[DEFAULT_MODE]
+            const valueText = formatValue(value, nameForId)
+            return (
+              <Row key={token.id} id={token.id} className={[styles.row, blocked && styles.blocked].filter(Boolean).join(' ')}>
+                <Cell className={styles.td}>
+                  <AriaButton slot="drag" className={styles.drag} aria-label="Drag to reorder">
+                    ⠿
+                  </AriaButton>
+                </Cell>
+                {columns.map((c) => {
+                  const cell = token.cells[c.columnId]
+                  const text = cellText(cell, index) ?? ''
+                  const unknown = cell !== undefined && 'unknown' in cell
+                  return (
+                    <Cell key={c.columnId} className={styles.td} textValue={text}>
+                      <EditableCell
+                        label={c.column.label}
+                        display={<span className={unknown ? styles.unknown : undefined}>{text}</span>}
+                        trailing={
+                          unknown && (
+                            <AriaButton
+                              className={styles.addWord}
+                              aria-label={`Add "${text}" to ${c.column.label}`}
+                              onPress={() => change(`Add word "${text}"`, (p) => addWord(p, c.columnId, text).project)}
+                            >
+                              +
+                            </AriaButton>
+                          )
+                        }
+                        editor={(done, char, cancelled) => (
+                          <TextEditor
+                            label={c.column.label}
+                            initial={char ?? text}
+                            committed={text}
+                            done={done}
+                            cancelled={cancelled}
+                            suggestions={() => c.column.words.map((w) => ({ id: w.id, text: w.text, hint: w.description }))}
+                            onCommit={(t) => change(`Edit ${c.column.label}`, (p) => setCellText(p, token.id, c.columnId, t))}
+                          />
+                        )}
+                      />
+                    </Cell>
+                  )
+                })}
+                <Cell className={`${styles.td} ${styles.nameCell}`} textValue={a?.name}>
+                  <span className={token.deprecated ? styles.deprecated : undefined} title={typeof token.deprecated === 'string' ? `Deprecated: ${token.deprecated}` : undefined}>
+                    {a?.name || <span className={styles.faint}>—</span>}
+                  </span>
+                </Cell>
+                <Cell className={styles.td}>
+                  <TypeSelect
+                    token={token}
+                    suggested={a?.type.source === 'rule' ? a.type.type : undefined}
+                    conflict={a?.type.source === 'conflict' ? a.type.candidates : undefined}
+                  />
+                </Cell>
+                <Cell className={styles.td} textValue={valueText}>
+                  <EditableCell
+                    label="Value"
+                    display={<ValueDisplay token={token} type={type} text={valueText} />}
+                    editor={(done, char, cancelled) => (
+                      <TextEditor
+                        label="Value"
+                        code
+                        initial={char ?? valueText}
+                        committed={valueText}
+                        done={done}
+                        cancelled={cancelled}
+                        suggestions={(t) => (t.trim().startsWith('{') ? aliasSuggestions(analysis, token.id, type) : [])}
+                        onCommit={(t) => change('Edit value', (p) => setValue(p, token.id, parseValueText(t, idForName)))}
+                      />
+                    )}
+                  />
+                </Cell>
+                <Cell className={`${styles.td} ${styles.descriptionCell}`} textValue={token.description}>
+                  <EditableCell
+                    label="Description"
+                    display={<span className={styles.description}>{token.description}</span>}
+                    editor={(done, char, cancelled) => (
+                      <TextEditor
+                        label="Description"
+                        initial={char ?? token.description ?? ''}
+                        committed={token.description ?? ''}
+                        done={done}
+                        cancelled={cancelled}
+                        onCommit={(t) => change('Edit description', (p) => updateToken(p, token.id, (x) => withOptional(x, 'description', t)))}
+                      />
+                    )}
+                  />
+                </Cell>
+                <Cell className={styles.td}>
+                  <Select
+                    label="Status"
+                    quiet
+                    value={token.status}
+                    options={[
+                      { id: 'draft', label: 'Draft' },
+                      { id: 'approved', label: 'Approved' },
+                    ]}
+                    onChange={(status) => change('Change status', (p) => updateToken(p, token.id, (x) => ({ ...x, status })))}
+                  />
+                </Cell>
+                <Cell className={styles.td}>
+                  <IssuesButton token={token} issues={rowIssues} />
+                </Cell>
+                <Cell className={styles.td}>
+                  <MenuButton
+                    label="Token actions"
+                    size="small"
+                    items={[
+                      { id: 'details', label: 'Details…', onAction: () => props.onDetails(token.id) },
+                      { id: 'below', label: 'Add token below', onAction: () => change('Add token', (p) => addToken(p, layer.id, token.id).project) },
+                      { id: 'dup', label: 'Duplicate', onAction: () => change('Duplicate token', (p) => duplicateToken(p, token.id).project) },
+                      { id: 'delete', label: 'Delete', danger: true, onAction: () => props.onDelete(token.id) },
+                    ]}
+                  >
+                    ⋯
+                  </MenuButton>
+                </Cell>
+              </Row>
+            )
+          })}
+        </TableBody>
+      </Table>
+    </div>
+  )
+}
+
+function withOptional<T extends object, K extends keyof T>(obj: T, key: K, text: string): T {
+  const next = { ...obj }
+  if (text.trim()) (next as Record<K, unknown>)[key] = text.trim()
+  else delete next[key]
+  return next
+}
+
+function aliasSuggestions(analysis: Analysis, selfId: string, type: TokenType | undefined): Suggestion[] {
+  const out: Suggestion[] = []
+  for (const t of analysis.tokens.values()) {
+    if (t.token.id === selfId || !t.name) continue
+    if (type && t.type.type && t.type.type !== type) continue
+    out.push({ id: t.token.id, text: `{${t.name}}`, hint: t.type.type })
+  }
+  return out
+}
+
+function ValueDisplay({ token, type, text }: { token: Token; type?: TokenType; text: string }) {
+  const value = token.values[DEFAULT_MODE]
+  if (!value || value.kind === 'placeholder') {
+    return (
+      <span className={styles.placeholderValue}>
+        {type && <span className={styles.swatch} style={{ background: 'var(--color-fill-placeholder)' }} aria-hidden />}
+        {type ? `placeholder.${type}` : 'needs a type'}
+      </span>
+    )
+  }
+  const swatch = type === 'color' && /^#[0-9a-f]{6}$/i.test(text) ? text : undefined
+  return (
+    <span className={styles.value}>
+      {swatch && <span className={styles.swatch} style={{ background: swatch }} aria-hidden />}
+      {value.kind === 'alias' ? <span className={styles.alias}>{text}</span> : text}
+    </span>
+  )
+}
+
+function TypeSelect(props: { token: Token; suggested?: TokenType; conflict?: TokenType[] }) {
+  const { change } = useProject()
+  const AUTO = '__auto'
+  const autoLabel = props.conflict ? `rules disagree: ${props.conflict.join(' / ')}` : props.suggested ? `${props.suggested} (from rules)` : 'none (no rule)'
+  return (
+    <Select<string>
+      label="Type"
+      quiet
+      className={props.token.typeOverride ? undefined : styles.autoType}
+      value={props.token.typeOverride ?? AUTO}
+      options={[{ id: AUTO, label: autoLabel, textValue: 'auto' }, ...TOKEN_TYPES.map((t) => ({ id: t, label: t }))]}
+      onChange={(v) =>
+        change('Change type', (p) =>
+          updateToken(p, props.token.id, (t) => {
+            const { typeOverride: _o, ...rest } = t
+            return v === AUTO ? rest : { ...rest, typeOverride: v as TokenType }
+          }),
+        )
+      }
+    />
+  )
+}
+
+function IssuesButton({ token, issues }: { token: Token; issues: Issue[] }) {
+  const { change, project } = useProject()
+  if (!issues.length) return <span className={styles.ok} aria-label="No problems">✓</span>
+  const blocks = issues.filter((i) => i.severity === 'block')
+  const flags = issues.filter((i) => i.severity === 'flag')
+  const label = [blocks.length && `${blocks.length} blocking`, flags.length && `${flags.length} flagged`].filter(Boolean).join(', ')
+  return (
+    <DialogTrigger>
+      <AriaButton className={blocks.length ? styles.blockButton : styles.flagButton} aria-label={`Problems: ${label}`}>
+        {blocks.length > 0 && `⛔ ${blocks.length}`} {flags.length > 0 && `⚑ ${flags.length}`}
+      </AriaButton>
+      <Popover className={styles.popover} placement="bottom end">
+        <Dialog className={styles.issuesDialog} aria-label="Problems">
+          <ul className={styles.issueList}>
+            {issues.map((i, n) => {
+              const cell = i.columnId ? token.cells[i.columnId] : undefined
+              const unknownText = i.code === 'unknown-word' && cell && 'unknown' in cell ? cell.unknown : undefined
+              const column = project.columns.find((c) => c.id === i.columnId)
+              return (
+                <li key={n} className={i.severity === 'block' ? styles.blockText : styles.flagText}>
+                  <span>{i.severity === 'block' ? '⛔' : '⚑'}</span>
+                  <span>
+                    {i.message}
+                    {unknownText && column && (
+                      <>
+                        {' '}
+                        <Button size="small" onPress={() => change(`Add word "${unknownText}"`, (p) => addWord(p, column.id, unknownText).project)}>
+                          Add to {column.label}
+                        </Button>
+                      </>
+                    )}
+                  </span>
+                </li>
+              )
+            })}
+          </ul>
+        </Dialog>
+      </Popover>
+    </DialogTrigger>
+  )
+}
+
+function DetailsDialog(props: { tokenId: string; analysis: Analysis; issues: Issue[]; onClose: () => void }) {
+  const { project, change } = useProject()
+  const token = project.tokens.find((t) => t.id === props.tokenId)!
+  const a = props.analysis.tokens.get(token.id)
+  const edit = (label: string, fn: (t: Token) => Token) => change(label, (p) => updateToken(p, token.id, fn))
+  const deprecated = token.deprecated !== undefined && token.deprecated !== false
+  return (
+    <ModalDialog isOpen onClose={props.onClose} title={a?.name || 'Token details'} wide>
+      <div className={styles.details}>
+        <DescriptionField value={token.description ?? ''} onCommit={(t) => edit('Edit description', (x) => withOptional(x, 'description', t))} />
+        <div className={styles.detailRow}>
+          <Checkbox
+            isSelected={deprecated}
+            onChange={(on) =>
+              edit(on ? 'Deprecate token' : 'Undeprecate token', (x) => {
+                const { deprecated: _d, ...rest } = x
+                return on ? { ...rest, deprecated: true } : rest
+              })
+            }
+          >
+            Deprecated
+          </Checkbox>
+          {deprecated && (
+            <InlineText
+              label="Reason (optional)"
+              showLabel
+              placeholder="Use color-primary-idle instead"
+              value={typeof token.deprecated === 'string' ? token.deprecated : ''}
+              onCommit={(t) => edit('Edit deprecation reason', (x) => ({ ...x, deprecated: t || true }))}
+            />
+          )}
+        </div>
+        <div className={styles.detailRow}>
+          <Select
+            label="Status"
+            showLabel
+            value={token.status}
+            options={[
+              { id: 'draft', label: 'Draft' },
+              { id: 'approved', label: 'Approved' },
+            ]}
+            onChange={(status) => edit('Change status', (x) => ({ ...x, status }))}
+          />
+          <InlineText label="Owner" showLabel placeholder="Who looks after it" value={token.owner ?? ''} onCommit={(t) => edit('Edit owner', (x) => withOptional(x, 'owner', t))} />
+        </div>
+        <InlineText label="Notes" showLabel placeholder="Anything else worth knowing" value={token.notes ?? ''} onCommit={(t) => edit('Edit notes', (x) => withOptional(x, 'notes', t))} />
+        {props.issues.length > 0 && (
+          <div>
+            <h3 className={styles.detailHeading}>Problems</h3>
+            <ul className={styles.issueList}>
+              {props.issues.map((i, n) => (
+                <li key={n} className={i.severity === 'block' ? styles.blockText : styles.flagText}>
+                  <span>{i.severity === 'block' ? '⛔' : '⚑'}</span>
+                  <span>{i.message}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        <div className={styles.dialogActions}>
+          <Button variant="primary" onPress={props.onClose}>
+            Done
+          </Button>
+        </div>
+      </div>
+    </ModalDialog>
+  )
+}
+
+function DescriptionField(props: { value: string; onCommit: (v: string) => void }) {
+  const [draft, setDraft] = useState<string | null>(null)
+  return (
+    <TextField
+      value={draft ?? props.value}
+      onChange={setDraft}
+      onBlur={() => {
+        if (draft !== null && draft.trim() !== props.value) props.onCommit(draft)
+        setDraft(null)
+      }}
+      className={styles.field}
+    >
+      <Label className={styles.fieldLabel}>Description</Label>
+      <TextArea className={styles.textarea} rows={3} />
+    </TextField>
+  )
+}

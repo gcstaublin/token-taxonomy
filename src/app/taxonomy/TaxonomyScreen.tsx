@@ -1,0 +1,454 @@
+import {
+  addColumn,
+  addLayer,
+  addLayerColumn,
+  addTypeRule,
+  addWord,
+  copyLayer,
+  findWord,
+  layersUsingColumn,
+  moveColumn,
+  moveLayer,
+  moveLayerColumn,
+  moveWord,
+  NAME_SEPARATOR,
+  removeColumn,
+  removeLayer,
+  removeLayerColumn,
+  removeTypeRule,
+  removeWord,
+  renameWord,
+  setNamespace,
+  setWordDescription,
+  TOKEN_TYPES,
+  tokenName,
+  updateColumn,
+  updateLayer,
+  updateLayerColumn,
+  updateTypeRule,
+  wordUsage,
+  type Column,
+  type Layer,
+  type Project,
+  type TokenType,
+  type TypeRule,
+} from '../../core'
+import { useProject } from '../store'
+import { useState } from 'react'
+import { AddField, Button, Checkbox, InlineText, MenuButton, ModalDialog, Select, useConfirm } from '../ui/ui'
+import styles from './TaxonomyScreen.module.css'
+
+export function TaxonomyScreen() {
+  const { project, change } = useProject()
+  const [confirm, confirmDialog] = useConfirm()
+
+  return (
+    <div className={styles.screen}>
+      <section className={styles.section} aria-labelledby="layers-heading">
+        <div className={styles.sectionHead}>
+          <h2 id="layers-heading">Layers</h2>
+          <p className={styles.help}>Each layer picks columns from the shared pool below, in the order they appear in its names.</p>
+        </div>
+        <div className={styles.cards}>
+          {project.layers.map((layer, i) => (
+            <LayerCard key={layer.id} layer={layer} index={i} confirm={confirm} />
+          ))}
+        </div>
+        <AddField
+          label="New layer"
+          placeholder="Add a layer…"
+          validate={(v) => (project.layers.some((l) => l.name === v) ? 'There is already a layer with that name' : undefined)}
+          onAdd={(name) => change(`Add layer "${name}"`, (p) => addLayer(p, name).project)}
+        />
+      </section>
+
+      <section className={styles.section} aria-labelledby="columns-heading">
+        <div className={styles.sectionHead}>
+          <h2 id="columns-heading">Columns and words</h2>
+          <p className={styles.help}>
+            The shared pool. A word is defined once, and every layer using its column gets it. Renaming a word renames every token that uses it.
+          </p>
+        </div>
+        <div className={styles.cards}>
+          {project.columns.map((column, i) => (
+            <ColumnCard key={column.id} column={column} index={i} confirm={confirm} />
+          ))}
+        </div>
+        <AddField
+          label="New column"
+          placeholder="Add a column, such as category…"
+          validate={(v) => (project.columns.some((c) => c.label === v) ? 'There is already a column with that name' : undefined)}
+          onAdd={(label) => change(`Add column "${label}"`, (p) => addColumn(p, label).project)}
+        />
+      </section>
+
+      <section className={styles.section} aria-labelledby="rules-heading">
+        <div className={styles.sectionHead}>
+          <h2 id="rules-heading">Type rules</h2>
+          <p className={styles.help}>
+            Suggest a type from the words in a row. The rule matching the most words wins; a tie with different types is flagged. A type set on a row always wins.
+          </p>
+        </div>
+        <TypeRules />
+      </section>
+
+      <section className={styles.section} aria-labelledby="settings-heading">
+        <div className={styles.sectionHead}>
+          <h2 id="settings-heading">Settings</h2>
+        </div>
+        <div className={styles.setting}>
+          <InlineText
+            label="Namespace"
+            showLabel
+            code
+            placeholder="none"
+            value={project.namespace ?? ''}
+            validate={(v) => (/[{}.\s]|^\$/.test(v) ? "Can't contain spaces, {, } or ., or start with $" : undefined)}
+            onCommit={(v) => change(v ? 'Set namespace' : 'Clear namespace', (p) => setNamespace(p, v))}
+          />
+          <p className={styles.help}>Optional, and added to the front of every name. Often left blank and added later by a tool such as Style Dictionary.</p>
+        </div>
+      </section>
+      {confirmDialog}
+    </div>
+  )
+}
+
+type Confirm = ReturnType<typeof useConfirm>[0]
+
+/** An example name for the layer: its first token if it has one, otherwise the first word of each column. */
+function exampleName(project: Project, layer: Layer): { text: string; fromToken: boolean } {
+  const token = project.tokens.find((t) => t.layerId === layer.id && tokenName(project, t))
+  if (token) return { text: tokenName(project, token), fromToken: true }
+  const parts: string[] = []
+  if (project.namespace) parts.push(project.namespace)
+  if (layer.includeInName) parts.push(layer.name)
+  for (const lc of layer.columns) {
+    if (lc.hidden) continue
+    const col = project.columns.find((c) => c.id === lc.columnId)
+    if (col) parts.push(col.words[0]?.text ?? `{${col.label}}`)
+  }
+  return { text: parts.join(NAME_SEPARATOR), fromToken: false }
+}
+
+function LayerCard({ layer, index, confirm }: { layer: Layer; index: number; confirm: Confirm }) {
+  const { project, change } = useProject()
+  const tokenCount = project.tokens.filter((t) => t.layerId === layer.id).length
+  const example = exampleName(project, layer)
+  const unused = project.columns.filter((c) => !layer.columns.some((lc) => lc.columnId === c.id))
+  const edit = (label: string, fn: (p: Project) => Project) => change(label, fn)
+
+  const remove = async () => {
+    const ok = await confirm({
+      title: `Delete the ${layer.name} layer?`,
+      message: tokenCount
+        ? `Its ${tokenCount} token${tokenCount === 1 ? '' : 's'} will be deleted too. You can undo this.`
+        : 'It has no tokens. You can undo this.',
+      confirmLabel: 'Delete layer',
+      danger: true,
+    })
+    if (ok) edit(`Delete layer "${layer.name}"`, (p) => removeLayer(p, layer.id))
+  }
+
+  return (
+    <article className={styles.card} aria-label={`Layer ${layer.name}`}>
+      <header className={styles.cardHead}>
+        <InlineText
+          label="Layer name"
+          value={layer.name}
+          className={styles.cardTitle}
+          validate={(v) => (!v ? 'Give the layer a name' : project.layers.some((l) => l.id !== layer.id && l.name === v) ? 'Another layer has that name' : undefined)}
+          onCommit={(name) => edit('Rename layer', (p) => updateLayer(p, layer.id, { name }))}
+        />
+        <span className={styles.muted}>
+          {tokenCount} token{tokenCount === 1 ? '' : 's'}
+        </span>
+        <MenuButton
+          label={`${layer.name} layer actions`}
+          size="small"
+          items={[
+            { id: 'copy', label: 'Copy layer', onAction: () => edit('Copy layer', (p) => copyLayer(p, layer.id, `${layer.name} copy`).project) },
+            { id: 'up', label: 'Move up', disabled: index === 0, onAction: () => edit('Move layer', (p) => moveLayer(p, layer.id, -1)) },
+            { id: 'down', label: 'Move down', disabled: index === project.layers.length - 1, onAction: () => edit('Move layer', (p) => moveLayer(p, layer.id, 1)) },
+            { id: 'delete', label: 'Delete layer…', danger: true, disabled: project.layers.length === 1, onAction: remove },
+          ]}
+        >
+          ⋯
+        </MenuButton>
+      </header>
+
+      <p className={styles.example}>
+        <span className={styles.muted}>{example.fromToken ? 'Example' : 'Pattern'}:</span> <code>{example.text || '—'}</code>
+      </p>
+
+      <Checkbox isSelected={layer.includeInName} onChange={(v) => edit(v ? 'Add layer name to names' : 'Remove layer name from names', (p) => updateLayer(p, layer.id, { includeInName: v }))}>
+        Start names with “{layer.name}”
+      </Checkbox>
+
+      {layer.columns.length > 0 ? (
+        <table className={styles.layerColumns}>
+          <thead>
+            <tr>
+              <th>Column, in name order</th>
+              <th>Required</th>
+              <th>Hidden</th>
+              <th>
+                <span className={styles.srOnly}>Actions</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {layer.columns.map((lc, i) => {
+              const column = project.columns.find((c) => c.id === lc.columnId)
+              const label = column?.label ?? '(missing column)'
+              return (
+                <tr key={lc.columnId} className={lc.hidden ? styles.hiddenColumn : undefined}>
+                  <td>{label}</td>
+                  <td>
+                    <Checkbox isSelected={lc.required} onChange={(v) => edit('Change required', (p) => updateLayerColumn(p, layer.id, lc.columnId, { required: v }))}>
+                      <span className={styles.srOnly}>{label} required</span>
+                    </Checkbox>
+                  </td>
+                  <td>
+                    <Checkbox isSelected={lc.hidden} onChange={(v) => edit(v ? 'Hide column' : 'Show column', (p) => updateLayerColumn(p, layer.id, lc.columnId, { hidden: v }))}>
+                      <span className={styles.srOnly}>{label} hidden</span>
+                    </Checkbox>
+                  </td>
+                  <td className={styles.rowActions}>
+                    <Button size="small" variant="quiet" aria-label={`Move ${label} earlier`} isDisabled={i === 0} onPress={() => edit('Reorder columns', (p) => moveLayerColumn(p, layer.id, lc.columnId, -1))}>
+                      ↑
+                    </Button>
+                    <Button
+                      size="small"
+                      variant="quiet"
+                      aria-label={`Move ${label} later`}
+                      isDisabled={i === layer.columns.length - 1}
+                      onPress={() => edit('Reorder columns', (p) => moveLayerColumn(p, layer.id, lc.columnId, 1))}
+                    >
+                      ↓
+                    </Button>
+                    <Button size="small" variant="quiet" aria-label={`Remove ${label} from ${layer.name}`} onPress={() => edit('Remove column from layer', (p) => removeLayerColumn(p, layer.id, lc.columnId))}>
+                      ✕
+                    </Button>
+                  </td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      ) : (
+        <p className={styles.muted}>No columns yet.</p>
+      )}
+
+      <div className={styles.addRow}>
+        {unused.length > 0 && (
+          <Select<string>
+            label={`Add a column to ${layer.name}`}
+            placeholder="Add a column…"
+            value={null}
+            options={unused.map((c) => ({ id: c.id, label: c.label }))}
+            onChange={(id) => edit('Add column to layer', (p) => addLayerColumn(p, layer.id, id))}
+          />
+        )}
+        <AddField
+          label={`New column for ${layer.name}`}
+          placeholder="New column…"
+          validate={(v) => (project.columns.some((c) => c.label === v) ? 'Already in the pool; add it from the menu' : undefined)}
+          onAdd={(label) =>
+            edit(`Add column "${label}"`, (p) => {
+              const { project: next, columnId } = addColumn(p, label)
+              return addLayerColumn(next, layer.id, columnId)
+            })
+          }
+        />
+      </div>
+    </article>
+  )
+}
+
+function ColumnCard({ column, index, confirm }: { column: Column; index: number; confirm: Confirm }) {
+  const { project, change } = useProject()
+  const usedBy = layersUsingColumn(project, column.id)
+  const [describing, setDescribing] = useState<string>()
+  const describedWord = column.words.find((w) => w.id === describing)
+
+  const deleteWord = async (wordId: string, text: string) => {
+    const uses = wordUsage(project, column.id, wordId)
+    const rules = project.typeRules.filter((r) => r.when.some((w) => w.wordId === wordId)).length
+    if (uses || rules) {
+      const parts = [
+        uses && `${uses} token${uses === 1 ? ' uses' : 's use'} it and will keep “${text}” as a flagged word`,
+        rules && `${rules} type rule${rules === 1 ? '' : 's'} that depend${rules === 1 ? 's' : ''} on it will be deleted`,
+      ].filter(Boolean)
+      const ok = await confirm({ title: `Remove “${text}”?`, message: parts.join('. ') + '. You can undo this.', confirmLabel: 'Remove word', danger: true })
+      if (!ok) return
+    }
+    change(`Remove word "${text}"`, (p) => removeWord(p, column.id, wordId))
+  }
+
+  return (
+    <article className={styles.card} aria-label={`Column ${column.label}`}>
+      <header className={styles.cardHead}>
+        <InlineText
+          label="Column name"
+          value={column.label}
+          className={styles.cardTitle}
+          validate={(v) => (!v ? 'Give the column a name' : project.columns.some((c) => c.id !== column.id && c.label === v) ? 'Another column has that name' : undefined)}
+          onCommit={(label) => change('Rename column', (p) => updateColumn(p, column.id, { label }))}
+        />
+        <span className={styles.muted}>{usedBy.length ? `in ${usedBy.map((l) => l.name).join(', ')}` : 'not in any layer'}</span>
+        <MenuButton
+          label={`${column.label} column actions`}
+          size="small"
+          items={[
+            { id: 'up', label: 'Move up', disabled: index === 0, onAction: () => change('Move column', (p) => moveColumn(p, column.id, -1)) },
+            { id: 'down', label: 'Move down', disabled: index === project.columns.length - 1, onAction: () => change('Move column', (p) => moveColumn(p, column.id, 1)) },
+            {
+              id: 'delete',
+              label: usedBy.length ? 'Delete (remove from layers first)' : 'Delete column',
+              danger: true,
+              disabled: usedBy.length > 0,
+              onAction: () => change(`Delete column "${column.label}"`, (p) => removeColumn(p, column.id)),
+            },
+          ]}
+        >
+          ⋯
+        </MenuButton>
+      </header>
+      <InlineText
+        label={`Help for ${column.label}`}
+        placeholder="What this column is for (optional)"
+        value={column.help ?? ''}
+        className={styles.columnHelp}
+        onCommit={(help) => change('Edit column help', (p) => updateColumn(p, column.id, { help }))}
+      />
+      <ul className={styles.words} aria-label={`${column.label} words`}>
+        {column.words.map((w, i) => {
+          const uses = wordUsage(project, column.id, w.id)
+          return (
+            <li key={w.id} className={styles.word}>
+              <InlineText
+                label={`Word ${w.text}`}
+                title={w.description}
+                value={w.text}
+                code
+                className={styles.wordText}
+                validate={(v) => {
+                  if (!v) return 'A word needs text'
+                  if (/[{}.]|^\$/.test(v)) return "Can't contain {, } or ., or start with $"
+                  const clash = findWord(project, column.id, v)
+                  return clash && clash.id !== w.id ? 'Already a word here' : undefined
+                }}
+                onCommit={(text) => change(`Rename word "${w.text}"`, (p) => renameWord(p, column.id, w.id, text))}
+              />
+              <span className={styles.uses} title={`${uses} token${uses === 1 ? '' : 's'} use this word`}>
+                {uses}
+              </span>
+              <MenuButton
+                label={`Actions for ${w.text}`}
+                size="small"
+                items={[
+                  { id: 'up', label: 'Move earlier', disabled: i === 0, onAction: () => change('Move word', (p) => moveWord(p, column.id, w.id, -1)) },
+                  { id: 'down', label: 'Move later', disabled: i === column.words.length - 1, onAction: () => change('Move word', (p) => moveWord(p, column.id, w.id, 1)) },
+                  { id: 'describe', label: w.description ? 'Edit description…' : 'Add description…', onAction: () => setDescribing(w.id) },
+                  { id: 'delete', label: 'Remove…', danger: true, onAction: () => deleteWord(w.id, w.text) },
+                ]}
+              >
+                ⋯
+              </MenuButton>
+            </li>
+          )
+        })}
+        <li className={styles.addWord}>
+          <AddField
+            label={`Add a word to ${column.label}`}
+            placeholder="Add word…"
+            validate={(v) => (/[{}.]|^\$/.test(v) ? "Can't contain {, } or ., or start with $" : findWord(project, column.id, v) ? 'Already a word here' : undefined)}
+            onAdd={(text) => change(`Add word "${text}"`, (p) => addWord(p, column.id, text).project)}
+          />
+        </li>
+      </ul>
+      <ModalDialog isOpen={!!describedWord} onClose={() => setDescribing(undefined)} title={`Describe “${describedWord?.text ?? ''}”`}>
+        {describedWord && (
+          <InlineText
+            label="Description"
+            showLabel
+            autoFocus
+            placeholder="Shown in suggestions while naming tokens"
+            value={describedWord.description ?? ''}
+            onCommit={(text) => change('Edit word description', (p) => setWordDescription(p, column.id, describedWord.id, text))}
+          />
+        )}
+        <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+          <Button variant="primary" onPress={() => setDescribing(undefined)}>
+            Done
+          </Button>
+        </div>
+      </ModalDialog>
+    </article>
+  )
+}
+
+function TypeRules() {
+  const { project, change } = useProject()
+  const typeOptions = TOKEN_TYPES.map((t) => ({ id: t, label: t }))
+  const columnOptions = project.columns.map((c) => ({ id: c.id, label: c.label }))
+  const editRule = (rule: TypeRule, when: TypeRule['when']) => change('Edit type rule', (p) => updateTypeRule(p, rule.id, { when }))
+
+  return (
+    <div className={styles.rules}>
+      {project.typeRules.length === 0 && <p className={styles.muted}>No rules yet. Without rules, every row needs its type set by hand.</p>}
+      {project.typeRules.map((rule) => (
+        <div key={rule.id} className={styles.rule}>
+          <span className={styles.ruleWord}>When</span>
+          {rule.when.map((cond, i) => {
+            const column = project.columns.find((c) => c.id === cond.columnId)
+            return (
+              <span key={i} className={styles.condition}>
+                {i > 0 && <span className={styles.ruleWord}>and</span>}
+                <Select<string>
+                  label="Column"
+                  value={cond.columnId}
+                  options={columnOptions}
+                  onChange={(columnId) => editRule(rule, rule.when.map((c, j) => (j === i ? { columnId, wordId: '' } : c)))}
+                />
+                <span className={styles.ruleWord}>is</span>
+                <Select<string>
+                  label="Word"
+                  placeholder="word…"
+                  value={cond.wordId || null}
+                  options={(column?.words ?? []).map((w) => ({ id: w.id, label: w.text }))}
+                  onChange={(wordId) => editRule(rule, rule.when.map((c, j) => (j === i ? { ...c, wordId } : c)))}
+                />
+                {rule.when.length > 1 && (
+                  <Button size="small" variant="quiet" aria-label="Remove condition" onPress={() => editRule(rule, rule.when.filter((_, j) => j !== i))}>
+                    ✕
+                  </Button>
+                )}
+              </span>
+            )
+          })}
+          {project.columns.length > 0 && (
+            <Button size="small" variant="quiet" onPress={() => editRule(rule, [...rule.when, { columnId: project.columns[0]!.id, wordId: '' }])}>
+              + and
+            </Button>
+          )}
+          <span className={styles.ruleWord}>→</span>
+          <Select<TokenType> label="Type" value={rule.type} options={typeOptions} onChange={(type) => change('Edit type rule', (p) => updateTypeRule(p, rule.id, { type }))} />
+          {rule.when.some((c) => !c.wordId) && <span className={styles.flag}>Pick a word to finish this rule</span>}
+          <Button size="small" variant="quiet" aria-label="Delete rule" className={styles.ruleDelete} onPress={() => change('Delete type rule', (p) => removeTypeRule(p, rule.id))}>
+            Delete
+          </Button>
+        </div>
+      ))}
+      <div>
+        <Button
+          isDisabled={project.columns.length === 0}
+          onPress={() => change('Add type rule', (p) => addTypeRule(p, { when: [{ columnId: p.columns[0]!.id, wordId: '' }], type: 'color' }))}
+        >
+          + Add rule
+        </Button>
+      </div>
+    </div>
+  )
+}

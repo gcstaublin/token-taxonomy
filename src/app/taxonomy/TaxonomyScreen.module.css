@@ -1,0 +1,45 @@
+.screen { display: flex; flex-direction: column; gap: var(--space-7); max-width: 1100px; }
+.section { display: flex; flex-direction: column; gap: var(--space-4); }
+.sectionHead h2 { font-size: var(--font-size-lg); }
+.help { color: var(--color-text-muted); margin: var(--space-1) 0 0; max-width: 70ch; }
+.muted { color: var(--color-text-muted); }
+.flag { color: var(--color-text-flag); font-size: var(--font-size-sm); }
+
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: var(--space-4); }
+.card {
+  border: 1px solid var(--color-border-default); border-radius: var(--radius-md);
+  padding: var(--space-4); display: flex; flex-direction: column; gap: var(--space-3);
+}
+.cardHead { display: flex; align-items: center; gap: var(--space-3); }
+.cardHead > :last-child { margin-left: auto; }
+.cardTitle { font-weight: var(--font-weight-bold); font-size: var(--font-size-lg); flex: 0 1 auto; }
+.cardTitle input { field-sizing: content; min-width: 60px; }
+.example { margin: 0; }
+.example code { color: var(--color-text-default); }
+
+.layerColumns { border-collapse: collapse; width: 100%; }
+.layerColumns th { text-align: left; font-weight: var(--font-weight-regular); font-size: var(--font-size-sm); color: var(--color-text-muted); padding: var(--space-1) var(--space-2); }
+.layerColumns td { padding: var(--space-1) var(--space-2); border-top: 1px solid var(--color-border-default); }
+.hiddenColumn td:first-child { color: var(--color-text-faint); text-decoration: line-through; }
+.rowActions { text-align: right; white-space: nowrap; }
+.addRow { display: flex; gap: var(--space-3); flex-wrap: wrap; align-items: flex-start; }
+
+.columnHelp { color: var(--color-text-muted); }
+.words { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.word {
+  display: inline-flex; align-items: center;
+  border: 1px solid var(--color-border-default); border-radius: var(--radius-sm);
+  background: var(--color-bg-subtle);
+}
+.wordText input { field-sizing: content; min-width: 2ch; max-width: 24ch; }
+.uses { font-size: var(--font-size-sm); color: var(--color-text-faint); padding: 0 var(--space-1); }
+.addWord input { width: 110px; }
+
+.rules { display: flex; flex-direction: column; gap: var(--space-3); }
+.rule { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); padding: var(--space-2) 0; border-bottom: 1px solid var(--color-border-default); }
+.condition { display: inline-flex; align-items: center; gap: var(--space-2); }
+.ruleWord { color: var(--color-text-muted); }
+.ruleDelete { margin-left: auto; }
+
+.setting { display: flex; flex-direction: column; gap: var(--space-1); max-width: 420px; }
+.srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

@@ -1,0 +1,353 @@
+// Pure operations on a project. Each returns a new project and leaves the
+// old one untouched, which is what makes undo a simple list of snapshots.
+
+import { DEFAULT_MODE, type Cell, type Layer, type LayerColumn, type Project, type Token, type TokenValue, type TypeRule } from './types'
+
+export type IdMaker = (prefix: string) => string
+
+export const makeId: IdMaker = (prefix) => `${prefix}-${Math.random().toString(36).slice(2, 10)}`
+
+export const PROJECT_FORMAT_VERSION = 1
+
+export function blankProject(newId: IdMaker = makeId): Project {
+  return {
+    formatVersion: PROJECT_FORMAT_VERSION,
+    name: 'Untitled taxonomy',
+    columns: [],
+    layers: [{ id: newId('layer'), name: 'base', includeInName: false, columns: [] }],
+    typeRules: [],
+    tokens: [],
+    lastExportedNames: {},
+  }
+}
+
+// ---------- project ----------
+
+export const setProjectName = (p: Project, name: string): Project => ({ ...p, name })
+
+export function setNamespace(p: Project, namespace: string): Project {
+  const ns = namespace.trim()
+  const { namespace: _old, ...rest } = p
+  return ns ? { ...rest, namespace: ns } : rest
+}
+
+// ---------- columns ----------
+
+export function addColumn(p: Project, label: string, newId: IdMaker = makeId): { project: Project; columnId: string } {
+  const columnId = newId('col')
+  return { project: { ...p, columns: [...p.columns, { id: columnId, label: label.trim(), words: [] }] }, columnId }
+}
+
+export function updateColumn(p: Project, columnId: string, change: { label?: string; help?: string }): Project {
+  return {
+    ...p,
+    columns: p.columns.map((c) => {
+      if (c.id !== columnId) return c
+      const next = { ...c }
+      if (change.label !== undefined) next.label = change.label.trim()
+      if (change.help !== undefined) {
+        if (change.help.trim()) next.help = change.help.trim()
+        else delete next.help
+      }
+      return next
+    }),
+  }
+}
+
+/** Layers using the column. A column can only be removed once no layer uses it. */
+export function layersUsingColumn(p: Project, columnId: string): Layer[] {
+  return p.layers.filter((l) => l.columns.some((lc) => lc.columnId === columnId))
+}
+
+export function removeColumn(p: Project, columnId: string): Project {
+  if (layersUsingColumn(p, columnId).length) return p
+  return {
+    ...p,
+    columns: p.columns.filter((c) => c.id !== columnId),
+    // A rule that depended on this column would mean something else without it.
+    typeRules: p.typeRules.filter((r) => !r.when.some((w) => w.columnId === columnId)),
+    tokens: p.tokens.map((t) => {
+      if (!(columnId in t.cells)) return t
+      const cells = { ...t.cells }
+      delete cells[columnId]
+      return { ...t, cells }
+    }),
+  }
+}
+
+export function moveColumn(p: Project, columnId: string, delta: -1 | 1): Project {
+  return { ...p, columns: moveBy(p.columns, (c) => c.id === columnId, delta) }
+}
+
+// ---------- words ----------
+
+const norm = (text: string) => text.trim()
+
+export function findWord(p: Project, columnId: string, text: string) {
+  return p.columns.find((c) => c.id === columnId)?.words.find((w) => w.text === norm(text))
+}
+
+/**
+ * Add a word to a column. Any token cell in that column holding the same text
+ * as an unknown word now points to the new word, so its flag clears.
+ */
+export function addWord(
+  p: Project,
+  columnId: string,
+  text: string,
+  newId: IdMaker = makeId,
+): { project: Project; wordId: string | undefined } {
+  const t = norm(text)
+  if (!t) return { project: p, wordId: undefined }
+  const existing = findWord(p, columnId, t)
+  if (existing) return { project: p, wordId: existing.id }
+  const wordId = newId('word')
+  return {
+    wordId,
+    project: {
+      ...p,
+      columns: p.columns.map((c) => (c.id === columnId ? { ...c, words: [...c.words, { id: wordId, text: t }] } : c)),
+      tokens: p.tokens.map((tok) => {
+        const cell = tok.cells[columnId]
+        return cell && 'unknown' in cell && norm(cell.unknown) === t
+          ? { ...tok, cells: { ...tok.cells, [columnId]: { wordId } } }
+          : tok
+      }),
+    },
+  }
+}
+
+/** Renaming a word renames every token that uses it, because cells hold the ID. */
+export function renameWord(p: Project, columnId: string, wordId: string, text: string): Project {
+  const t = norm(text)
+  if (!t) return p
+  const clash = findWord(p, columnId, t)
+  if (clash && clash.id !== wordId) return p
+  return {
+    ...p,
+    columns: p.columns.map((c) =>
+      c.id === columnId ? { ...c, words: c.words.map((w) => (w.id === wordId ? { ...w, text: t } : w)) } : c,
+    ),
+  }
+}
+
+export function setWordDescription(p: Project, columnId: string, wordId: string, description: string): Project {
+  return {
+    ...p,
+    columns: p.columns.map((c) =>
+      c.id === columnId
+        ? {
+            ...c,
+            words: c.words.map((w) => {
+              if (w.id !== wordId) return w
+              const { description: _d, ...rest } = w
+              return description.trim() ? { ...rest, description: description.trim() } : rest
+            }),
+          }
+        : c,
+    ),
+  }
+}
+
+export function wordUsage(p: Project, columnId: string, wordId: string): number {
+  return p.tokens.filter((t) => {
+    const cell = t.cells[columnId]
+    return cell !== undefined && 'wordId' in cell && cell.wordId === wordId
+  }).length
+}
+
+/**
+ * Remove a word from the taxonomy. Tokens using it keep the text as an
+ * unknown word (flagged, not lost), and rules that depend on it are removed.
+ */
+export function removeWord(p: Project, columnId: string, wordId: string): Project {
+  const word = p.columns.find((c) => c.id === columnId)?.words.find((w) => w.id === wordId)
+  if (!word) return p
+  return {
+    ...p,
+    columns: p.columns.map((c) => (c.id === columnId ? { ...c, words: c.words.filter((w) => w.id !== wordId) } : c)),
+    // A rule that depended on this word would mean something else without it.
+    typeRules: p.typeRules.filter((r) => !r.when.some((w) => w.wordId === wordId)),
+    tokens: p.tokens.map((t) => {
+      const cell = t.cells[columnId]
+      return cell && 'wordId' in cell && cell.wordId === wordId
+        ? { ...t, cells: { ...t.cells, [columnId]: { unknown: word.text } } }
+        : t
+    }),
+  }
+}
+
+export function moveWord(p: Project, columnId: string, wordId: string, delta: -1 | 1): Project {
+  return {
+    ...p,
+    columns: p.columns.map((c) => (c.id === columnId ? { ...c, words: moveBy(c.words, (w) => w.id === wordId, delta) } : c)),
+  }
+}
+
+// ---------- layers ----------
+
+export function addLayer(p: Project, name: string, newId: IdMaker = makeId): { project: Project; layerId: string } {
+  const layerId = newId('layer')
+  return { project: { ...p, layers: [...p.layers, { id: layerId, name: name.trim(), includeInName: false, columns: [] }] }, layerId }
+}
+
+/** A new layer starting as a copy of another's columns, placed right after it. */
+export function copyLayer(p: Project, sourceId: string, name: string, newId: IdMaker = makeId): { project: Project; layerId: string } {
+  const source = p.layers.find((l) => l.id === sourceId)
+  if (!source) return { project: p, layerId: '' }
+  const layerId = newId('layer')
+  const copy: Layer = { ...source, id: layerId, name: name.trim(), columns: source.columns.map((c) => ({ ...c })) }
+  const layers = [...p.layers]
+  layers.splice(layers.indexOf(source) + 1, 0, copy)
+  return { project: { ...p, layers }, layerId }
+}
+
+export function updateLayer(p: Project, layerId: string, change: { name?: string; includeInName?: boolean }): Project {
+  return {
+    ...p,
+    layers: p.layers.map((l) =>
+      l.id === layerId
+        ? { ...l, ...(change.name !== undefined ? { name: change.name.trim() } : {}), ...(change.includeInName !== undefined ? { includeInName: change.includeInName } : {}) }
+        : l,
+    ),
+  }
+}
+
+/** Remove a layer and its tokens. The UI confirms first when there are tokens. */
+export function removeLayer(p: Project, layerId: string): Project {
+  if (p.layers.length <= 1) return p
+  return { ...p, layers: p.layers.filter((l) => l.id !== layerId), tokens: p.tokens.filter((t) => t.layerId !== layerId) }
+}
+
+export function moveLayer(p: Project, layerId: string, delta: -1 | 1): Project {
+  return { ...p, layers: moveBy(p.layers, (l) => l.id === layerId, delta) }
+}
+
+function mapLayerColumns(p: Project, layerId: string, fn: (cols: LayerColumn[]) => LayerColumn[]): Project {
+  return { ...p, layers: p.layers.map((l) => (l.id === layerId ? { ...l, columns: fn(l.columns) } : l)) }
+}
+
+export function addLayerColumn(p: Project, layerId: string, columnId: string, index?: number): Project {
+  return mapLayerColumns(p, layerId, (cols) => {
+    if (cols.some((c) => c.columnId === columnId)) return cols
+    const next = [...cols]
+    next.splice(index ?? next.length, 0, { columnId, required: false, hidden: false })
+    return next
+  })
+}
+
+/** Take a column out of a layer. Words in that column stay on the tokens, so putting it back restores the names. */
+export function removeLayerColumn(p: Project, layerId: string, columnId: string): Project {
+  return mapLayerColumns(p, layerId, (cols) => cols.filter((c) => c.columnId !== columnId))
+}
+
+export function updateLayerColumn(p: Project, layerId: string, columnId: string, change: { required?: boolean; hidden?: boolean }): Project {
+  return mapLayerColumns(p, layerId, (cols) => cols.map((c) => (c.columnId === columnId ? { ...c, ...change } : c)))
+}
+
+export function moveLayerColumn(p: Project, layerId: string, columnId: string, delta: -1 | 1): Project {
+  return mapLayerColumns(p, layerId, (cols) => moveBy(cols, (c) => c.columnId === columnId, delta))
+}
+
+// ---------- type rules ----------
+
+export function addTypeRule(p: Project, rule: Omit<TypeRule, 'id'>, newId: IdMaker = makeId): Project {
+  return { ...p, typeRules: [...p.typeRules, { ...rule, id: newId('rule') }] }
+}
+
+/** Unlike other rule edits, this keeps a rule with no conditions so the person can finish building it. */
+export function updateTypeRule(p: Project, ruleId: string, change: Partial<Omit<TypeRule, 'id'>>): Project {
+  return { ...p, typeRules: p.typeRules.map((r) => (r.id === ruleId ? { ...r, ...change } : r)) }
+}
+
+export function removeTypeRule(p: Project, ruleId: string): Project {
+  return { ...p, typeRules: p.typeRules.filter((r) => r.id !== ruleId) }
+}
+
+// ---------- tokens ----------
+
+export function addToken(p: Project, layerId: string, after?: string, newId: IdMaker = makeId): { project: Project; tokenId: string } {
+  const tokenId = newId('tok')
+  const token: Token = { id: tokenId, layerId, cells: {}, values: {}, status: 'draft' }
+  return { project: { ...p, tokens: insertAfter(p.tokens, token, after) }, tokenId }
+}
+
+/** A copy right below the original, as a draft. */
+export function duplicateToken(p: Project, tokenId: string, newId: IdMaker = makeId): { project: Project; tokenId: string } {
+  const source = p.tokens.find((t) => t.id === tokenId)
+  if (!source) return { project: p, tokenId: '' }
+  const id = newId('tok')
+  const copy: Token = { ...structuredClone(source), id, status: 'draft' }
+  return { project: { ...p, tokens: insertAfter(p.tokens, copy, tokenId) }, tokenId: id }
+}
+
+export function removeTokens(p: Project, tokenIds: Iterable<string>): Project {
+  const ids = new Set(tokenIds)
+  const lastExportedNames = { ...p.lastExportedNames }
+  for (const id of ids) delete lastExportedNames[id]
+  return { ...p, tokens: p.tokens.filter((t) => !ids.has(t.id)), lastExportedNames }
+}
+
+/** Tokens whose value is an alias to one of these, so the UI can warn before deleting. */
+export function aliasesTo(p: Project, tokenIds: Iterable<string>): Token[] {
+  const ids = new Set(tokenIds)
+  return p.tokens.filter((t) => {
+    const v = t.values[DEFAULT_MODE]
+    return v?.kind === 'alias' && ids.has(v.tokenId) && !ids.has(t.id)
+  })
+}
+
+export function moveTokens(p: Project, tokenIds: Iterable<string>, targetId: string, position: 'before' | 'after'): Project {
+  const ids = new Set(tokenIds)
+  if (ids.has(targetId)) return p
+  const moving = p.tokens.filter((t) => ids.has(t.id))
+  const rest = p.tokens.filter((t) => !ids.has(t.id))
+  let at = rest.findIndex((t) => t.id === targetId)
+  if (at < 0) return p
+  if (position === 'after') at++
+  rest.splice(at, 0, ...moving)
+  return { ...p, tokens: rest }
+}
+
+export function updateToken(p: Project, tokenId: string, change: (t: Token) => Token): Project {
+  return { ...p, tokens: p.tokens.map((t) => (t.id === tokenId ? change(t) : t)) }
+}
+
+export function setCell(p: Project, tokenId: string, columnId: string, cell: Cell | undefined): Project {
+  return updateToken(p, tokenId, (t) => {
+    const cells = { ...t.cells }
+    if (cell) cells[columnId] = cell
+    else delete cells[columnId]
+    return { ...t, cells }
+  })
+}
+
+/** Set a cell from typed text: a known word if it matches one, otherwise an unknown word. */
+export function setCellText(p: Project, tokenId: string, columnId: string, text: string): Project {
+  const t = norm(text)
+  if (!t) return setCell(p, tokenId, columnId, undefined)
+  const word = findWord(p, columnId, t)
+  return setCell(p, tokenId, columnId, word ? { wordId: word.id } : { unknown: t })
+}
+
+export function setValue(p: Project, tokenId: string, value: TokenValue): Project {
+  return updateToken(p, tokenId, (t) => ({ ...t, values: { ...t.values, [DEFAULT_MODE]: value } }))
+}
+
+// ---------- helpers ----------
+
+function insertAfter<T extends { id: string }>(list: T[], item: T, afterId?: string): T[] {
+  const next = [...list]
+  const i = afterId ? next.findIndex((x) => x.id === afterId) : -1
+  next.splice(i < 0 ? next.length : i + 1, 0, item)
+  return next
+}
+
+function moveBy<T>(list: T[], match: (x: T) => boolean, delta: -1 | 1): T[] {
+  const i = list.findIndex(match)
+  const j = i + delta
+  if (i < 0 || j < 0 || j >= list.length) return list
+  const next = [...list]
+  ;[next[i], next[j]] = [next[j]!, next[i]!]
+  return next
+}
