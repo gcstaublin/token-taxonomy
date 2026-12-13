@@ -3,6 +3,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react'
 import { commit, createHistory, redo, redoLabel, undo, undoLabel, type History, type Project } from '../core'
+import { rememberProject } from './errorReport'
 import { nextWrite, readStoredProject, STORAGE_KEY, type StoredProject } from './storage'
 
 /**
@@ -100,6 +101,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     }, 300)
     return () => clearTimeout(t)
   }, [project, closed, changedElsewhere])
+
+  // Effects run only after a render succeeds, so this holds the last good
+  // project for the error screen to offer if a later render fails.
+  useEffect(() => rememberProject(project), [project])
 
   // The browser fires this only in other tabs, when one of them changes storage.
   useEffect(() => {
