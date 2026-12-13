@@ -112,6 +112,8 @@ describe('columns and layers', () => {
     expect(col(updateLayerColumn(p, 'semantic', 'category', { hidden: true }), 'category')).toMatchObject({ required: true, hidden: false })
     const hidden = updateLayerColumn(p, 'semantic', 'state', { hidden: true })
     expect(col(updateLayerColumn(hidden, 'semantic', 'state', { required: true }), 'state')).toMatchObject({ required: false, hidden: true })
+    // Asking for both at once keeps Required.
+    expect(col(updateLayerColumn(p, 'semantic', 'state', { required: true, hidden: true }), 'state')).toMatchObject({ required: true, hidden: false })
     // Swapping one for the other in one change is fine.
     expect(col(updateLayerColumn(p, 'semantic', 'category', { required: false, hidden: true }), 'category')).toMatchObject({ required: false, hidden: true })
   })
@@ -122,6 +124,8 @@ describe('columns and layers', () => {
     const col = (q: typeof p) => q.layers[1]!.columns.find((c) => c.columnId === 'category')!
     expect(col(updateLayerColumn(p, 'semantic', 'category', { hidden: false }))).toMatchObject({ required: true, hidden: false })
     expect(col(updateLayerColumn(p, 'semantic', 'category', { required: false }))).toMatchObject({ required: false, hidden: true })
+    // Changing something else leaves both as they are.
+    expect(col(updateLayerColumn(p, 'semantic', 'category', { group: 'g' }))).toMatchObject({ required: true, hidden: true, group: 'g' })
   })
 
   it('copies a layer right after its source', () => {

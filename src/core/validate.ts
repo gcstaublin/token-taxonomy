@@ -225,7 +225,13 @@ function checkCells(
     }
     const text = cellText(cell, index)
     if (lc.required && text === undefined)
-      add('required-empty', token.id, `${label} is required`, { columnId: lc.columnId })
+      add(
+        'required-empty',
+        token.id,
+        // Only a project saved before Required and Hidden were kept apart can have both.
+        lc.hidden ? `${label} is required but hidden. Show it or stop requiring it on the Taxonomy screen.` : `${label} is required`,
+        { columnId: lc.columnId },
+      )
     // A word's text goes into the name as it is, so a blank one leaves an empty part.
     if (!lc.hidden && text !== undefined && !text.trim())
       add('invalid-name', token.id, `The ${label} word is blank, so the name has an empty part. Give the word some text.`, { columnId: lc.columnId })

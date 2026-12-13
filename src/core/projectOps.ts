@@ -303,10 +303,12 @@ export function updateLayerColumn(p: Project, layerId: string, columnId: string,
   return mapLayerColumns(p, layerId, (cols) =>
     cols.map((c) => {
       if (c.columnId !== columnId) return c
-      change = { ...change }
-      if (change.hidden && c.required && change.required !== false) delete change.hidden
-      if (change.required && c.hidden && change.hidden !== false) delete change.required
       const next = { ...c, ...change }
+      // A column that already has both keeps them until one is turned off.
+      if (next.required && next.hidden && !(c.required && c.hidden)) {
+        if (c.hidden) next.required = false // was hidden: refuse Required
+        else next.hidden = false // was required, or both asked at once: Required wins
+      }
       if (!next.group?.trim()) delete next.group
       else next.group = next.group.trim()
       return next
