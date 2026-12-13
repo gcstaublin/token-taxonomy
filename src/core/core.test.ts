@@ -199,6 +199,18 @@ describe('validation', () => {
     expect(codes(p, 'a').filter((c) => c === 'invalid-name')).toHaveLength(2)
   })
 
+  it('blocks a name that export uses for a placeholder, in either structure', () => {
+    // One word that reads as a flat placeholder name.
+    const p = makeProject({ tokens: [tok('a', 'semantic', { category: 'placeholder-color' }, { type: 'color' })] })
+    expect(codes(p, 'a')).toContain('reserved-name')
+    // A namespace of "placeholder" puts names in the placeholder group.
+    const q = makeProject({ namespace: 'placeholder', tokens: [tok('a', 'semantic', { category: 'color' })] })
+    expect(analyze(q).issues.find((i) => i.code === 'reserved-name')?.message).toMatch(/^The namespace "placeholder"/)
+    // Any other namespace keeps them apart.
+    const r = makeProject({ namespace: 'ds', tokens: [tok('a', 'semantic', { category: 'placeholder', variant: 'color' }, { type: 'color' })] })
+    expect(codes(r, 'a')).not.toContain('reserved-name')
+  })
+
   it('blocks a token named into the placeholder group', () => {
     const p = makeProject({ tokens: [tok('a', 'semantic', { category: 'placeholder', variant: 'color' }, { type: 'color' })] })
     expect(codes(p, 'a')).toContain('reserved-name')

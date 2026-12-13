@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { decodeReferences, encodeReferences, referencedIds, referencedPlaceholder } from './references'
+import { decodeReferences, encodeReferences, placeholderInFile, referencedIds, referencedPlaceholder } from './references'
 
 describe('composite references', () => {
   const ids: Record<string, string> = { 'color-red': 't1', 'space-sm': 't2' }
@@ -28,6 +28,13 @@ describe('composite references', () => {
     expect(referencedPlaceholder('placeholder.color')).toBe('color')
     expect(referencedPlaceholder('placeholder.nope')).toBeUndefined()
     expect(referencedPlaceholder('placeholder.color.x')).toBeUndefined()
+  })
+
+  it('recognizes placeholder references in a file in either structure', () => {
+    expect(placeholderInFile('placeholder.color')).toBe('color')
+    expect(placeholderInFile('placeholder-fontFamily')).toBe('fontFamily')
+    expect(placeholderInFile('placeholder-nope')).toBeUndefined()
+    expect(placeholderInFile('placeholderish-color')).toBeUndefined()
   })
 })
 
