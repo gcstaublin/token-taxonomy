@@ -55,11 +55,11 @@ export function removeStoredProject(getStorage: () => Pick<Storage, 'removeItem'
   }
 }
 
-/** Whether anything is saved, without reading it as a project. False if storage is blocked. */
-export function hasStoredProject(getStorage: () => Pick<Storage, 'getItem'>): boolean {
+/** The saved text as it is, without reading it as a project. Null if nothing is saved or storage is blocked. */
+export function storedText(getStorage: () => Pick<Storage, 'getItem'>): string | null {
   try {
-    return !!getStorage().getItem(STORAGE_KEY)
+    return getStorage().getItem(STORAGE_KEY) || null
   } catch {
-    return false
+    return null
   }
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { blankProject } from '../core'
 import { PROJECT_FORMAT_VERSION } from '../core/projectOps'
-import { hasStoredProject, nextWrite, readStoredProject, removeStoredProject, STORAGE_KEY } from './storage'
+import { storedText, nextWrite, readStoredProject, removeStoredProject, STORAGE_KEY } from './storage'
 
 const storageWith = (value: string | null) => () => ({ getItem: (k: string) => (k === STORAGE_KEY ? value : null) })
 
@@ -83,17 +83,18 @@ describe('removeStoredProject', () => {
   })
 })
 
-describe('hasStoredProject', () => {
-  it('tells whether something is saved', () => {
-    expect(hasStoredProject(storageWith('{}'))).toBe(true)
-    expect(hasStoredProject(storageWith(null))).toBe(false)
+describe('storedText', () => {
+  it('returns the saved text as it is', () => {
+    expect(storedText(storageWith('not even json'))).toBe('not even json')
+    expect(storedText(storageWith(null))).toBeNull()
+    expect(storedText(storageWith(''))).toBeNull()
   })
 
-  it('is false when storage is blocked', () => {
+  it('is null when storage is blocked', () => {
     expect(
-      hasStoredProject(() => {
+      storedText(() => {
         throw new DOMException('The operation is insecure.', 'SecurityError')
       }),
-    ).toBe(false)
+    ).toBeNull()
   })
 })
