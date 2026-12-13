@@ -94,7 +94,12 @@ const checkDuration = (ctx: Ctx, v: unknown, at: string) => checkUnitValue(ctx, 
 function checkFontFamily(ctx: Ctx, v: unknown, at: string) {
   if (ref(ctx, v, at, 'fontFamily')) return
   if (typeof v === 'string' && v.trim()) return
-  if (Array.isArray(v) && v.length > 0 && v.every((f) => typeof f === 'string' && f.trim())) return
+  if (Array.isArray(v) && v.length > 0 && v.every((f) => typeof f === 'string' && f.trim())) {
+    // Export would rewrite a reference in the list, but nothing could check it.
+    if (v.some((f) => parseReference(f) !== undefined))
+      fail(ctx, at, "a font list can't contain references; refer to a fontFamily token for the whole value")
+    return
+  }
   fail(ctx, at, 'fontFamily must be a name or a non-empty list of names')
 }
 

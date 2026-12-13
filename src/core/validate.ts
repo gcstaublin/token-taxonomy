@@ -12,6 +12,7 @@ import {
   type Project,
   type Token,
   type TokenId,
+  type TokenType,
   TOKEN_TYPES,
 } from './types'
 
@@ -149,7 +150,8 @@ export function analyze(project: Project, options: ExportOptions = DEFAULT_EXPOR
     } else if (value.kind === 'literal' && type.type) {
       const check = checkValue(type.type, value.value)
       for (const e of check.errors) add('invalid-value', token.id, e)
-      for (const { ref: r, at, type: needs } of check.references) {
+      for (const { ref: r, at: where, type: needs } of check.references) {
+        const at = describePart(where, type.type)
         const id = referencedId(r)
         const target = id === undefined ? undefined : tokens.get(id)
         const placeholder = referencedPlaceholder(r)
@@ -182,6 +184,19 @@ export function analyze(project: Project, options: ExportOptions = DEFAULT_EXPOR
 }
 
 type Add = (code: IssueCode, tokenId: TokenId, message: string, extra?: Partial<Issue>) => void
+
+/**
+ * A part of a composite value in words: `[0].color` in a shadow is "layer 1
+ * color", `[2]` in a gradient is "stop 3", `style.dashArray[0]` is
+ * "style dashArray 1".
+ */
+function describePart(at: string, type: TokenType): string {
+  const first = type === 'gradient' ? 'stop' : 'layer'
+  return at
+    .replace(/^\[(\d+)\]/, (_, n: string) => `${first} ${Number(n) + 1}`)
+    .replace(/\[(\d+)\]/g, (_, n: string) => ` ${Number(n) + 1}`)
+    .replace(/\./g, ' ')
+}
 
 function checkCells(
   token: Token,
@@ -226,7 +241,8 @@ function dependencies(token: Token, tokens: Map<TokenId, TokenAnalysis>): TokenI
  * Find tokens whose aliases and references lead back to themselves, through
  * any mix of aliases and composite references. Tokens that only lead into a
  * loop are not part of it and aren't flagged. Uses Tarjan's strongly
- * connected components, so each token is visited once.
+ * connected components, so each token is visited once. The walk keeps its own
+ * stack rather than recursing, so a very long chain can't overflow the call stack.
  */
 function checkLoops(tokens: Map<TokenId, TokenAnalysis>, add: Add) {
   const deps = new Map<TokenId, TokenId[]>()
@@ -238,20 +254,16 @@ function checkLoops(tokens: Map<TokenId, TokenAnalysis>, add: Add) {
   const onStack = new Set<TokenId>()
   let next = 0
 
-  const visit = (id: TokenId) => {
+  const enter = (id: TokenId) => {
     indexOf.set(id, next)
     low.set(id, next)
     next++
     stack.push(id)
     onStack.add(id)
-    for (const dep of deps.get(id)!) {
-      if (!indexOf.has(dep)) {
-        visit(dep)
-        low.set(id, Math.min(low.get(id)!, low.get(dep)!))
-      } else if (onStack.has(dep)) {
-        low.set(id, Math.min(low.get(id)!, indexOf.get(dep)!))
-      }
-    }
+  }
+
+  /** Called once every dependency of `id` is done: report its loop if `id` starts one. */
+  const finish = (id: TokenId) => {
     if (low.get(id) !== indexOf.get(id)) return
     const loop: TokenId[] = []
     let member: TokenId
@@ -266,7 +278,31 @@ function checkLoops(tokens: Map<TokenId, TokenAnalysis>, add: Add) {
     const message = allAliases ? 'Alias chain loops back to this token' : 'References loop back to this token'
     for (const m of loop) add('alias-circular', m, message, { relatedTokenIds: loop.filter((o) => o !== m) })
   }
-  for (const id of tokens.keys()) if (!indexOf.has(id)) visit(id)
+
+  for (const start of tokens.keys()) {
+    if (indexOf.has(start)) continue
+    // Each frame is a token and how many of its dependencies have been looked at.
+    const walk: { id: TokenId; next: number }[] = [{ id: start, next: 0 }]
+    enter(start)
+    while (walk.length) {
+      const frame = walk[walk.length - 1]!
+      const list = deps.get(frame.id)!
+      if (frame.next < list.length) {
+        const dep = list[frame.next++]!
+        if (!indexOf.has(dep)) {
+          enter(dep)
+          walk.push({ id: dep, next: 0 })
+        } else if (onStack.has(dep)) {
+          low.set(frame.id, Math.min(low.get(frame.id)!, indexOf.get(dep)!))
+        }
+        continue
+      }
+      walk.pop()
+      finish(frame.id)
+      const parent = walk[walk.length - 1]
+      if (parent) low.set(parent.id, Math.min(low.get(parent.id)!, low.get(frame.id)!))
+    }
+  }
 }
 
 function checkNames(tokens: Map<TokenId, TokenAnalysis>, add: Add) {

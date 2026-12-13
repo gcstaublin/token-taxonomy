@@ -281,6 +281,47 @@ describe('validation', () => {
     expect(codes(p, 'd')).not.toContain('alias-circular')
   })
 
+  it('names list positions in words in a type mismatch', () => {
+    const p = makeProject({
+      tokens: [
+        tok('red', 'base', { category: 'color', ramp: 'orange', step: '100' }, { value: { kind: 'literal', value: srgb(1, 0, 0) } }),
+        tok('a', 'semantic', { category: 'border' }, {
+          type: 'shadow',
+          value: { kind: 'literal', value: [{ color: srgb(0, 0, 0), offsetX: '{@red}', offsetY: px(0), blur: px(0), spread: px(0) }, '{@red}'] },
+        }),
+      ],
+    })
+    expect(analyze(p).issues.filter((i) => i.code === 'alias-type-mismatch').map((i) => i.message)).toEqual([
+      'layer 1 offsetX needs a dimension, but color-orange-100 is a color token',
+      'layer 2 needs a shadow, but color-orange-100 is a color token',
+    ])
+  })
+
+  it('blocks a reference inside a font list, which nothing could check', () => {
+    const typography = { fontFamily: ['{@gone}', 'sans-serif'], fontSize: px(16), fontWeight: 400, letterSpacing: px(0), lineHeight: 1.5 }
+    const p = makeProject({
+      tokens: [
+        tok('a', 'semantic', { category: 'space' }, { type: 'typography', value: { kind: 'literal', value: typography } }),
+        tok('b', 'semantic', { category: 'color' }, { type: 'fontFamily', value: { kind: 'literal', value: ['{@a}'] } }),
+      ],
+    })
+    expect(codes(p, 'a')).toContain('invalid-value')
+    expect(codes(p, 'b')).toContain('invalid-value')
+    expect(analyze(p).canExport).toBe(false)
+  })
+
+  it('finds a loop at the end of a very long alias chain without overflowing', () => {
+    // t0 → t1 → … → t49999 → t49998: a long chain into a loop of two.
+    const n = 50_000
+    const tokens = Array.from({ length: n }, (_, i) =>
+      tok(`t${i}`, 'semantic', { category: 'color', variant: `v${i}` }, {
+        value: { kind: 'alias', tokenId: i === n - 1 ? `t${n - 2}` : `t${i + 1}` },
+      }),
+    )
+    const loops = analyze(makeProject({ tokens })).issues.filter((i) => i.code === 'alias-circular')
+    expect(loops.map((i) => i.tokenId).sort()).toEqual([`t${n - 2}`, `t${n - 1}`])
+  })
+
   it('reports a composite that refers to itself once, not as a loop too', () => {
     const p = makeProject({
       tokens: [tok('a', 'semantic', { category: 'border' }, { type: 'shadow', value: { kind: 'literal', value: ['{@a}'] } })],
