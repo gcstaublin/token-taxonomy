@@ -161,7 +161,9 @@
 .srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* Row selection */
-.selectCell { display: inline-flex; align-items: center; gap: var(--space-1); padding-left: var(--space-3); }
+.th.selectColumn, .td.selectColumn { padding-left: var(--space-1); padding-right: var(--space-3); }
+.selectCell { display: inline-flex; align-items: center; gap: var(--space-1); }
+.gripSpace { visibility: hidden; cursor: default; }
 .checked, .checked[data-hovered] { background: var(--color-bg-selected); }
 .checked > .td:first-child { box-shadow: inset 2px 0 0 var(--color-fill-accent); }
 .selectionBar {

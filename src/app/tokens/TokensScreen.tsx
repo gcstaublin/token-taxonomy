@@ -382,9 +382,13 @@ function TokenTable(props: {
     >
       <Table aria-label={`${layer.name} tokens`} className={styles.table} dragAndDropHooks={dragAndDropHooks} keyboardNavigationBehavior="tab">
         <TableHeader>
-          <Column className={styles.th}>
+          <Column className={cls(styles.th, styles.selectColumn)}>
             {band()}
             <span className={styles.selectCell}>
+              {/* Holds the grip's place, so the header checkbox lines up with the rows'. */}
+              <span className={cls(styles.drag, styles.gripSpace)} aria-hidden>
+                <GripIcon />
+              </span>
               <Checkbox
                 aria-label="Select all rows"
                 isSelected={rowIds.length > 0 && checkedCount === rowIds.length}
@@ -449,18 +453,18 @@ function TokenTable(props: {
                 data-token-id={token.id}
                 className={cls(styles.row, props.selectedId === token.id && styles.selected, props.checked.has(token.id) && styles.checked)}
               >
-                <Cell className={styles.td}>
+                <Cell className={cls(styles.td, styles.selectColumn)}>
                   <span
                     className={styles.selectCell}
                     onPointerDownCapture={(e) => (shift.current = e.shiftKey)}
                     onKeyDownCapture={(e) => (shift.current = e.shiftKey)}
                   >
-                    <Checkbox aria-label={`Select ${a?.name || 'row'}`} isSelected={props.checked.has(token.id)} onChange={(on) => check(token.id, on)}>
-                      {null}
-                    </Checkbox>
                     <AriaButton slot="drag" className={styles.drag} aria-label="Drag to reorder">
                       <GripIcon />
                     </AriaButton>
+                    <Checkbox aria-label={`Select ${a?.name || 'row'}`} isSelected={props.checked.has(token.id)} onChange={(on) => check(token.id, on)}>
+                      {null}
+                    </Checkbox>
                   </span>
                 </Cell>
                 {columns.map((c, i) => {
