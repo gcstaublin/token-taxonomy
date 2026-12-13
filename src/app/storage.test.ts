@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { blankProject } from '../core'
 import { PROJECT_FORMAT_VERSION } from '../core/projectOps'
-import { readStoredProject, STORAGE_KEY } from './storage'
+import { nextWrite, readStoredProject, STORAGE_KEY } from './storage'
 
 const storageWith = (value: string | null) => () => ({ getItem: (k: string) => (k === STORAGE_KEY ? value : null) })
 
@@ -41,5 +41,28 @@ describe('readStoredProject', () => {
       throw new DOMException('Access is denied for this document.', 'SecurityError')
     }
     expect(readStoredProject(blocked)).toEqual({ status: 'none' })
+  })
+})
+
+describe('nextWrite', () => {
+  const base = { text: 'b', lastSaved: 'a', closed: false, changedElsewhere: false }
+
+  it('writes a changed project', () => {
+    expect(nextWrite(base)).toBe('write')
+  })
+
+  it('skips text storage already holds', () => {
+    expect(nextWrite({ ...base, lastSaved: 'b' })).toBe('same')
+  })
+
+  it('writes nothing once another tab has saved, not even after Close', () => {
+    expect(nextWrite({ ...base, changedElsewhere: true })).toBe('skip')
+    expect(nextWrite({ ...base, text: null, closed: true, changedElsewhere: true })).toBe('skip')
+  })
+
+  it('removes the saved project only after Close', () => {
+    expect(nextWrite({ ...base, text: null })).toBe('skip')
+    expect(nextWrite({ ...base, text: null, closed: true })).toBe('remove')
+    expect(nextWrite({ ...base, text: null, lastSaved: null, closed: true })).toBe('same')
   })
 })

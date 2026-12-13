@@ -3,7 +3,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react'
 import { commit, createHistory, redo, redoLabel, undo, undoLabel, type History, type Project } from '../core'
-import { readStoredProject, STORAGE_KEY, type StoredProject } from './storage'
+import { nextWrite, readStoredProject, STORAGE_KEY, type StoredProject } from './storage'
 
 /**
  * `closed` is set only by an explicit Close: that is the one time the saved
@@ -66,7 +66,7 @@ type Store = {
 const StoreContext = createContext<Store | null>(null)
 
 export function StoreProvider({ children }: { children: ReactNode }) {
-  const [stored] = useState<StoredProject>(() => readStoredProject(() => localStorage))
+  const [stored, setStored] = useState<StoredProject>(() => readStoredProject(() => localStorage))
   const [state, dispatch] = useReducer(reducer, stored, (s): State => ({
     history: s.status === 'ok' ? createHistory(s.project) : null,
     closed: false,
@@ -74,9 +74,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }))
   const [saveError, setSaveError] = useState<string | undefined>(undefined)
 
-  // What this tab last read or wrote. Writing the same text again is skipped,
-  // so merely opening a second tab doesn't tell the first one it changed.
-  const lastSaved = useRef<string | null>(stored.status === 'ok' ? stored.text : null)
+  // What storage holds, as far as this tab knows: what it last read or wrote,
+  // or what another tab last wrote. Writing the same text again is skipped, so
+  // merely opening a second tab doesn't tell the first one it changed.
+  const lastSaved = useRef<string | null>(stored.status === 'none' ? null : stored.text)
 
   // Save shortly after each change, and forget the saved project only after Close.
   const project = state.history?.present ?? null
@@ -87,10 +88,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const t = setTimeout(() => {
       try {
         const text = project ? JSON.stringify(project) : null
-        if (text === lastSaved.current) return
-        if (text !== null) localStorage.setItem(STORAGE_KEY, text)
-        else localStorage.removeItem(STORAGE_KEY)
+        const write = nextWrite({ text, lastSaved: lastSaved.current, closed, changedElsewhere })
+        if (write === 'skip') return
+        if (write === 'write') localStorage.setItem(STORAGE_KEY, text!)
+        if (write === 'remove') localStorage.removeItem(STORAGE_KEY)
         lastSaved.current = text
+        setSaveError(undefined)
       } catch (e) {
         setSaveError(e instanceof Error ? e.message : String(e))
       }
@@ -101,7 +104,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   // The browser fires this only in other tabs, when one of them changes storage.
   useEffect(() => {
     const onStorage = (e: StorageEvent) => {
-      if (e.key === STORAGE_KEY || e.key === null) dispatch({ type: 'changedElsewhere' })
+      let area: Storage
+      try {
+        area = localStorage
+      } catch {
+        return
+      }
+      if (e.storageArea !== area || (e.key !== STORAGE_KEY && e.key !== null)) return
+      lastSaved.current = e.key === null ? null : e.newValue
+      dispatch({ type: 'changedElsewhere' })
+      // The start screen's note about an unreadable saved project may no longer hold.
+      setStored((s) => (s.status === 'unreadable' ? readStoredProject(() => area) : s))
     }
     window.addEventListener('storage', onStorage)
     return () => window.removeEventListener('storage', onStorage)

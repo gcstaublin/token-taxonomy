@@ -25,3 +25,19 @@ export function readStoredProject(getStorage: () => Pick<Storage, 'getItem'>): S
   const r = parseProject(text)
   return r.ok ? { status: 'ok', project: r.project, text } : { status: 'unreadable', error: r.error, text }
 }
+
+export type Write = 'skip' | 'same' | 'write' | 'remove'
+
+/**
+ * What a save should do with this project's text (null with no project open).
+ * - skip: write nothing. Another tab has saved since, so this tab must not
+ *   overwrite it; or there's no project and it wasn't closed.
+ * - same: storage already holds this text, as far as this tab knows.
+ * - write or remove: change storage. Removal happens only after Close.
+ */
+export function nextWrite(s: { text: string | null; lastSaved: string | null; closed: boolean; changedElsewhere: boolean }): Write {
+  if (s.changedElsewhere) return 'skip'
+  if (s.text === null && !s.closed) return 'skip'
+  if (s.text === s.lastSaved) return 'same'
+  return s.text === null ? 'remove' : 'write'
+}
