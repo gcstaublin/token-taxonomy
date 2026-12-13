@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { blankProject } from '../core'
 import { PROJECT_FORMAT_VERSION } from '../core/projectOps'
-import { nextWrite, readStoredProject, STORAGE_KEY } from './storage'
+import { storedText, nextWrite, readStoredProject, removeStoredProject, STORAGE_KEY } from './storage'
 
 const storageWith = (value: string | null) => () => ({ getItem: (k: string) => (k === STORAGE_KEY ? value : null) })
 
@@ -64,5 +64,37 @@ describe('nextWrite', () => {
     expect(nextWrite({ ...base, text: null })).toBe('skip')
     expect(nextWrite({ ...base, text: null, closed: true })).toBe('remove')
     expect(nextWrite({ ...base, text: null, lastSaved: null, closed: true })).toBe('same')
+  })
+})
+
+describe('removeStoredProject', () => {
+  it('removes the saved project', () => {
+    const removed: string[] = []
+    expect(removeStoredProject(() => ({ removeItem: (k: string) => void removed.push(k) }))).toBe(true)
+    expect(removed).toEqual([STORAGE_KEY])
+  })
+
+  it('reports failure when storage is blocked', () => {
+    expect(
+      removeStoredProject(() => {
+        throw new DOMException('The operation is insecure.', 'SecurityError')
+      }),
+    ).toBe(false)
+  })
+})
+
+describe('storedText', () => {
+  it('returns the saved text as it is', () => {
+    expect(storedText(storageWith('not even json'))).toBe('not even json')
+    expect(storedText(storageWith(null))).toBeNull()
+    expect(storedText(storageWith(''))).toBeNull()
+  })
+
+  it('is null when storage is blocked', () => {
+    expect(
+      storedText(() => {
+        throw new DOMException('The operation is insecure.', 'SecurityError')
+      }),
+    ).toBeNull()
   })
 })

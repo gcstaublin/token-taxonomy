@@ -20,6 +20,10 @@
 .button:focus-visible { outline: 1px solid var(--color-border-focus); outline-offset: 2px; }
 .primary { background: var(--color-fill-accent); border-color: var(--color-fill-accent-border); color: var(--color-text-on-fill); }
 .primary:hover { background: var(--color-fill-accent-hover); border-color: var(--color-fill-accent-border); color: var(--color-text-on-fill); }
+.danger { border-color: var(--color-border-block); color: var(--color-text-block); }
+.danger:hover { border-color: var(--color-border-block); color: var(--color-text-block); background: var(--color-bg-block); }
+.escape { display: flex; flex-direction: column; gap: var(--space-3); padding-top: var(--space-4); border-top: 1px solid var(--color-border-subtle); }
+.warning { outline: none; margin: 0; color: var(--color-text-default); font-size: var(--font-size-sm); }
 .status { color: var(--color-text-muted); font-size: var(--font-size-sm); }
 .more { font-size: var(--font-size-sm); color: var(--color-text-muted); }
 .more summary { cursor: pointer; }
