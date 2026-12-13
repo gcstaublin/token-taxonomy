@@ -121,6 +121,12 @@ export function analyze(project: Project, options: ExportOptions = DEFAULT_EXPOR
     if (layer.columns.every((lc) => lc.hidden || cellText(token.cells[lc.columnId], index) === undefined))
       add('empty-name', token.id, 'Token has no words, so it has no name')
 
+    // Blank or space-padded layer names and words only come from a saved or
+    // opened project; the app's own fields trim them and refuse blanks.
+    if (layer.includeInName && !layer.name.trim())
+      add('invalid-name', token.id, 'The layer has no name, so names would start with an empty part. Name the layer or stop starting names with it.')
+    else if (layer.includeInName && layer.name !== layer.name.trim())
+      add('invalid-name', token.id, `The layer name "${layer.name}" starts or ends with a space`)
     for (const segment of path) {
       if (segment.startsWith('$') || /[{}.]/.test(segment))
         add('invalid-name', token.id, `"${segment}" can't start with $ or contain {, } or .`)
@@ -212,8 +218,14 @@ function checkCells(
     } else if (cell && 'wordId' in cell && !index.words.has(cell.wordId)) {
       add('unknown-word', token.id, `A ${label} word was removed from the taxonomy`, { columnId: lc.columnId })
     }
-    if (lc.required && cellText(cell, index) === undefined)
+    const text = cellText(cell, index)
+    if (lc.required && text === undefined)
       add('required-empty', token.id, `${label} is required`, { columnId: lc.columnId })
+    // A word's text goes into the name as it is, so a blank one leaves an empty part.
+    if (!lc.hidden && text !== undefined && !text.trim())
+      add('invalid-name', token.id, `The ${label} word is blank, so the name has an empty part. Give the word some text.`, { columnId: lc.columnId })
+    else if (!lc.hidden && text !== undefined && text !== text.trim())
+      add('invalid-name', token.id, `The ${label} word "${text}" starts or ends with a space`, { columnId: lc.columnId })
   }
 }
 

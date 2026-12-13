@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   addColumn,
+  addLayer,
   addLayerColumn,
   addToken,
   addWord,
@@ -33,6 +34,7 @@ import {
   tokenName,
   undo,
   undoLabel,
+  updateLayer,
   updateLayerColumn,
   wordUsage,
   type IdMaker,
@@ -110,6 +112,15 @@ describe('columns and layers', () => {
     expect(project.layers.map((l) => l.id)).toEqual(['base', 'semantic', layerId, 'component'])
     expect(project.layers[2]!.columns).toEqual(p.layers[1]!.columns)
     expect(project.layers[2]!.columns).not.toBe(p.layers[1]!.columns)
+  })
+
+  it('refuses a blank layer name when adding, copying or renaming', () => {
+    const p = makeProject()
+    expect(addLayer(p, '   ', ids())).toEqual({ project: p, layerId: '' })
+    expect(copyLayer(p, 'semantic', '', ids())).toEqual({ project: p, layerId: '' })
+    expect(updateLayer(p, 'semantic', { name: ' ' }).layers[1]!.name).toBe('semantic')
+    // The rest of the change still applies.
+    expect(updateLayer(p, 'semantic', { name: '', includeInName: true }).layers[1]).toMatchObject({ name: 'semantic', includeInName: true })
   })
 
   it('removes a layer with its tokens, but never the last layer', () => {

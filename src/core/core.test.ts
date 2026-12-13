@@ -171,6 +171,34 @@ describe('validation', () => {
     expect(codes(p, 'a')).toContain('invalid-name')
   })
 
+  it('blocks a blank layer name that starts token names', () => {
+    // A saved or opened project can hold one, though the app refuses it.
+    const p = makeProject({ tokens: [tok('a', 'semantic', { category: 'color', property: 'fill' })] })
+    p.layers[1]!.name = ' '
+    expect(codes(p, 'a')).not.toContain('invalid-name')
+    p.layers[1]!.includeInName = true
+    expect(codes(p, 'a')).toContain('invalid-name')
+    expect(analyze(p).canExport).toBe(false)
+  })
+
+  it('blocks blank or space-padded words and layer names from a saved project', () => {
+    const p = makeProject({ tokens: [tok('a', 'semantic', { category: 'color', property: 'fill', variant: 'primary' })] })
+    const words = (id: string) => p.columns.find((c) => c.id === id)!.words
+    words('property').find((w) => w.text === 'fill')!.text = ''
+    words('variant').find((w) => w.text === 'primary')!.text = ' primary'
+    p.layers[1]!.name = 'brand '
+    p.layers[1]!.includeInName = true
+    const issues = analyze(p).issues.filter((i) => i.tokenId === 'a' && i.code === 'invalid-name')
+    expect(issues.map((i) => [i.columnId, i.message])).toEqual([
+      ['property', 'The property word is blank, so the name has an empty part. Give the word some text.'],
+      ['variant', 'The variant word " primary" starts or ends with a space'],
+      [undefined, 'The layer name "brand " starts or ends with a space'],
+    ])
+    // A hidden column isn't part of the name, so its blank word doesn't matter.
+    p.layers[1]!.columns.find((c) => c.columnId === 'property')!.hidden = true
+    expect(codes(p, 'a').filter((c) => c === 'invalid-name')).toHaveLength(2)
+  })
+
   it('blocks a token named into the placeholder group', () => {
     const p = makeProject({ tokens: [tok('a', 'semantic', { category: 'placeholder', variant: 'color' }, { type: 'color' })] })
     expect(codes(p, 'a')).toContain('reserved-name')

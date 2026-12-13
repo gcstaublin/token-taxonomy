@@ -185,6 +185,7 @@ function LayerCard({ layer, index, confirm }: { layer: Layer; index: number; con
         <InlineText
           label="Layer name"
           value={layer.name}
+          placeholder="Name this layer"
           className={styles.cardTitle}
           validate={(v) => (!v ? 'Give the layer a name' : project.layers.some((l) => l.id !== layer.id && l.name === v) ? 'Another layer has that name' : undefined)}
           onCommit={(name) => edit('Rename layer', (p) => updateLayer(p, layer.id, { name }))}
@@ -211,7 +212,7 @@ function LayerCard({ layer, index, confirm }: { layer: Layer; index: number; con
       </p>
 
       <Checkbox isSelected={layer.includeInName} onChange={(v) => edit(v ? 'Add layer name to names' : 'Remove layer name from names', (p) => updateLayer(p, layer.id, { includeInName: v }))}>
-        Start names with “{layer.name}”
+        Start names with {layer.name.trim() ? `“${layer.name}”` : 'the layer name (unnamed)'}
       </Checkbox>
 
       {layer.columns.length > 0 ? (
