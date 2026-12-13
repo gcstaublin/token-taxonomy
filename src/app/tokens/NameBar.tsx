@@ -146,12 +146,14 @@ function ResolveList(props: { project: Project; layer: Layer; unknown: Unknown[]
   const key = (u: Unknown) => `${u.columnId}:${u.text}`
   const [choices, setChoices] = useState<Record<string, Choice>>(() => Object.fromEntries(unknown.map((u) => [key(u), { kind: 'add' } as Choice])))
   const [openKey, setOpenKey] = useState(key(unknown[0]!))
+  /** Undo or redo can bring in a word the popover didn't open with; it starts as an add. */
+  const choiceFor = (u: Unknown): Choice => choices[key(u)] ?? { kind: 'add' }
 
   const move = (u: Unknown, columnId: string) => moveUnknownWord(project, u.columnId, columnId, u.text)
   /** A move only counts if it would change at least one token. */
   const ready = (u: Unknown, c: Choice) =>
     c.kind === 'add' || (c.kind === 'replace' && !!c.wordId) || (c.kind === 'move' && !!c.columnId && move(u, c.columnId).moved > 0)
-  const readyCount = unknown.filter((u) => ready(u, choices[key(u)]!)).length
+  const readyCount = unknown.filter((u) => ready(u, choiceFor(u))).length
   /** Tokens each ready choice would change. A move can leave some tokens alone. */
   const changed = (u: Unknown, c: Choice) => {
     if (!ready(u, c)) return []
@@ -160,13 +162,13 @@ function ResolveList(props: { project: Project; layer: Layer; unknown: Unknown[]
     const after = move(u, c.columnId!).project
     return users.filter((t) => after.tokens.find((x) => x.id === t.id)!.cells[u.columnId] === undefined).map((t) => t.id)
   }
-  const affected = new Set(unknown.flatMap((u) => changed(u, choices[key(u)]!)))
+  const affected = new Set(unknown.flatMap((u) => changed(u, choiceFor(u))))
 
   const apply = () => {
     change(readyCount === 1 ? 'Resolve a word' : `Resolve ${readyCount} words`, (p) => {
       let next = p
       for (const u of unknown) {
-        const c = choices[key(u)]!
+        const c = choiceFor(u)
         if (!ready(u, c)) continue
         if (c.kind === 'add') next = addWord(next, u.columnId, u.text).project
         else if (c.kind === 'replace' && c.wordId) next = replaceUnknownWord(next, u.columnId, u.text, c.wordId)
@@ -178,7 +180,7 @@ function ResolveList(props: { project: Project; layer: Layer; unknown: Unknown[]
     // The Resolve button goes away once the words are fixed, so focus would
     // fall to the page. Put it back on the row, in the first word's cell.
     const first = unknown[0]!
-    const c = choices[key(first)]!
+    const c = choiceFor(first)
     focusCell(props.tokenId, c.kind === 'move' && c.columnId ? c.columnId : first.columnId)
   }
 
@@ -209,7 +211,7 @@ function ResolveList(props: { project: Project; layer: Layer; unknown: Unknown[]
       </div>
       {unknown.map((u) => {
         const k = key(u)
-        const c = choices[k]!
+        const c = choiceFor(u)
         const users = unknownWordUsers(project, u.columnId, u.text).length
         const words = byCloseness(u.text, project.columns.find((col) => col.id === u.columnId)?.words ?? [])
         const targets = layer.columns.filter((lc) => lc.columnId !== u.columnId && !lc.hidden).map((lc) => project.columns.find((col) => col.id === lc.columnId)!).filter(Boolean)
