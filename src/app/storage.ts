@@ -10,10 +10,14 @@ export type StoredProject =
   /** Something is saved but this build can't open it: keep it, and say why. */
   | { status: 'unreadable'; error: string; text: string }
 
-export function readStoredProject(storage: Pick<Storage, 'getItem'>): StoredProject {
+/**
+ * Takes a function that returns the storage, not the storage itself: in a
+ * browser that blocks site data, merely reading `window.localStorage` throws.
+ */
+export function readStoredProject(getStorage: () => Pick<Storage, 'getItem'>): StoredProject {
   let text: string | null
   try {
-    text = storage.getItem(STORAGE_KEY)
+    text = getStorage().getItem(STORAGE_KEY)
   } catch {
     return { status: 'none' }
   }

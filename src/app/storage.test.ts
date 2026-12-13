@@ -3,7 +3,7 @@ import { blankProject } from '../core'
 import { PROJECT_FORMAT_VERSION } from '../core/projectOps'
 import { readStoredProject, STORAGE_KEY } from './storage'
 
-const storageWith = (value: string | null) => ({ getItem: (k: string) => (k === STORAGE_KEY ? value : null) })
+const storageWith = (value: string | null) => () => ({ getItem: (k: string) => (k === STORAGE_KEY ? value : null) })
 
 describe('readStoredProject', () => {
   it('reports nothing saved', () => {
@@ -26,11 +26,19 @@ describe('readStoredProject', () => {
     expect(readStoredProject(storageWith('{oops'))).toMatchObject({ status: 'unreadable', text: '{oops' })
   })
 
-  it('treats storage it cannot reach as empty', () => {
-    const blocked = {
+  it('treats storage that refuses reads as empty', () => {
+    const refusing = () => ({
       getItem: () => {
         throw new Error('SecurityError')
       },
+    })
+    expect(readStoredProject(refusing)).toEqual({ status: 'none' })
+  })
+
+  it('treats storage the browser blocks entirely as empty', () => {
+    // As when site data is blocked: reading window.localStorage itself throws.
+    const blocked = () => {
+      throw new DOMException('Access is denied for this document.', 'SecurityError')
     }
     expect(readStoredProject(blocked)).toEqual({ status: 'none' })
   })

@@ -53,7 +53,7 @@ type Store = {
 const StoreContext = createContext<Store | null>(null)
 
 export function StoreProvider({ children }: { children: ReactNode }) {
-  const [stored] = useState<StoredProject>(() => readStoredProject(localStorage))
+  const [stored] = useState<StoredProject>(() => readStoredProject(() => localStorage))
   const [state, dispatch] = useReducer(reducer, stored, (s): State => ({
     history: s.status === 'ok' ? createHistory(s.project) : null,
     closed: false,
