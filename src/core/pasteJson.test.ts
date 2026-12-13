@@ -186,8 +186,9 @@ describe('exporting and pasting back', () => {
   // Every kind of value: a literal, a placeholder, an alias to a token that is
   // also a group (written as $root when asked), and composites that refer to a
   // placeholder and to that root token.
-  const source = (withRoot: boolean) =>
+  const source = (withRoot: boolean, namespace?: string) =>
     makeProject({
+      ...(namespace ? { namespace } : {}),
       tokens: [
         tok('a', 'semantic', { category: 'color', variant: 'primary' }),
         ...(withRoot ? [tok('b', 'semantic', { category: 'color', variant: 'primary', state: 'hover' }, { value: { kind: 'alias', tokenId: 'a' } })] : []),
@@ -212,18 +213,21 @@ describe('exporting and pasting back', () => {
     })
   }
 
-  it.each<[string, Partial<ExportOptions>, boolean]>([
+  it.each<[string, Partial<ExportOptions>, boolean, string?]>([
     ['nested', { structure: 'nested' }, false],
     ['nested, without tool data', { structure: 'nested', includeToolData: false }, false],
     ['nested with $root', { structure: 'nested', rootTokens: true }, true],
     ['nested with $root, without tool data', { structure: 'nested', rootTokens: true, includeToolData: false }, true],
     ['flat', { structure: 'flat' }, true],
     ['flat, without tool data', { structure: 'flat', includeToolData: false }, true],
-  ])('gives the same tokens back: %s', (_, options, withRoot) => {
-    const before = source(withRoot)
+    // Token names start with the namespace; the generated placeholders don't.
+    ['nested with a namespace', { structure: 'nested' }, false, 'ds'],
+    ['flat with a namespace', { structure: 'flat' }, true, 'ds'],
+  ])('gives the same tokens back: %s', (_, options, withRoot, namespace) => {
+    const before = source(withRoot, namespace)
     const exported = exportTokens(before, options)
     if (!exported.ok) throw new Error('export failed')
-    const r = paste(makeProject(), 'semantic', exported.json)
+    const r = paste(makeProject(namespace ? { namespace } : {}), 'semantic', exported.json)
     expect(r.unresolved).toEqual([])
     expect(describe_(r.project)).toEqual(describe_(before))
     expect(analyze(r.project, { ...DEFAULT_EXPORT_OPTIONS, ...options }).issues.filter((i) => i.severity === 'block')).toEqual([])

@@ -1,7 +1,7 @@
 import { cellText, indexProject, tokenPath, type ProjectIndex } from './naming'
 import { resolveType, type TypeResolution } from './typeRules'
 import { checkValue } from './values'
-import { referencedId, referencedIds, referencedPlaceholder } from './references'
+import { placeholderInFile, referencedId, referencedIds, referencedPlaceholder } from './references'
 import {
   DEFAULT_EXPORT_OPTIONS,
   DEFAULT_MODE,
@@ -131,7 +131,12 @@ export function analyze(project: Project, options: ExportOptions = DEFAULT_EXPOR
       if (segment.startsWith('$') || /[{}.]/.test(segment))
         add('invalid-name', token.id, `"${segment}" can't start with $ or contain {, } or .`)
     }
-    if (!project.namespace?.trim() && path[0] === PLACEHOLDER_GROUP)
+    // Export writes generated placeholders at placeholder.<type> (nested) or
+    // placeholder-<type> (flat), so a token there would be overwritten. A
+    // namespace of "placeholder" lands there too.
+    if (project.namespace?.trim() === PLACEHOLDER_GROUP)
+      add('reserved-name', token.id, `The namespace "${PLACEHOLDER_GROUP}" is reserved for placeholder tokens. Choose another namespace.`)
+    else if (path[0] === PLACEHOLDER_GROUP || placeholderInFile(name))
       add('reserved-name', token.id, `"${PLACEHOLDER_GROUP}" is reserved for placeholder tokens`)
 
     if (type.source === 'conflict')
