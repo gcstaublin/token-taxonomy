@@ -6,7 +6,7 @@ export const STORAGE_KEY = 'token-taxonomy:project'
 
 export type StoredProject =
   | { status: 'none' }
-  | { status: 'ok'; project: Project }
+  | { status: 'ok'; project: Project; text: string }
   /** Something is saved but this build can't open it: keep it, and say why. */
   | { status: 'unreadable'; error: string; text: string }
 
@@ -23,5 +23,21 @@ export function readStoredProject(getStorage: () => Pick<Storage, 'getItem'>): S
   }
   if (!text) return { status: 'none' }
   const r = parseProject(text)
-  return r.ok ? { status: 'ok', project: r.project } : { status: 'unreadable', error: r.error, text }
+  return r.ok ? { status: 'ok', project: r.project, text } : { status: 'unreadable', error: r.error, text }
+}
+
+export type Write = 'skip' | 'same' | 'write' | 'remove'
+
+/**
+ * What a save should do with this project's text (null with no project open).
+ * - skip: write nothing. Another tab has saved since, so this tab must not
+ *   overwrite it; or there's no project and it wasn't closed.
+ * - same: storage already holds this text, as far as this tab knows.
+ * - write or remove: change storage. Removal happens only after Close.
+ */
+export function nextWrite(s: { text: string | null; lastSaved: string | null; closed: boolean; changedElsewhere: boolean }): Write {
+  if (s.changedElsewhere) return 'skip'
+  if (s.text === null && !s.closed) return 'skip'
+  if (s.text === s.lastSaved) return 'same'
+  return s.text === null ? 'remove' : 'write'
 }
