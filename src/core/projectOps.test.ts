@@ -12,6 +12,8 @@ import {
   copyLayer,
   createHistory,
   duplicateToken,
+  duplicateTokens,
+  duplicateTokensAs,
   layersUsingColumn,
   moveLayerColumn,
   moveTokens,
@@ -43,6 +45,7 @@ const ids = (): IdMaker => {
 }
 
 const names = (p: ReturnType<typeof makeProject>) => p.tokens.map((t) => tokenName(p, t))
+const findWordId = (p: ReturnType<typeof makeProject>, columnId: string, text: string) => p.columns.find((c) => c.id === columnId)!.words.find((w) => w.text === text)!.id
 
 describe('words', () => {
   it('adding a word clears matching unknown cells in that column only', () => {
@@ -130,6 +133,59 @@ describe('tokens', () => {
     expect(added.project.tokens.map((t) => t.id)).toEqual(['a', 'tok-1', 'b'])
     const dup = duplicateToken({ ...p, tokens: [tok('a', 'semantic', { category: 'color' }, { status: 'approved' })] }, 'a', make)
     expect(dup.project.tokens[1]).toMatchObject({ id: 'tok-2', status: 'draft', cells: { category: { wordId: 'category:color' } } })
+  })
+
+  it('duplicates several rows as a block after the last of them', () => {
+    const p = makeProject({ tokens: ['a', 'b', 'c', 'd'].map((id) => tok(id, 'semantic', {}, { status: 'approved' })) })
+    const dup = duplicateTokens(p, ['c', 'a'], ids())
+    expect(dup.project.tokens.map((t) => t.id)).toEqual(['a', 'b', 'c', 'tok-1', 'tok-2', 'd'])
+    expect(dup.tokenIds).toEqual(['tok-1', 'tok-2'])
+    expect(dup.project.tokens.filter((t) => dup.tokenIds.includes(t.id)).map((t) => t.status)).toEqual(['draft', 'draft'])
+  })
+
+  describe('duplicate as another word', () => {
+    const blue = (step: string) =>
+      tok(`blue${step}`, 'base', { category: 'color', ramp: 'blue', step }, { value: { kind: 'literal', value: { colorSpace: 'srgb', components: [0, 0, 1] } } })
+    const project = () => {
+      const p = makeProject({ tokens: [blue('100'), blue('200'), tok('x', 'base', { category: 'color', ramp: 'orange', step: '100' })] })
+      return addWord(p, 'ramp', 'red').project
+    }
+
+    it('repeats the set once per word, swapping only that column', () => {
+      const p = project()
+      const r = duplicateTokensAs(p, ['blue100', 'blue200'], { columnId: 'ramp', words: ['red', ' teal ', 'red'], values: 'clear' }, ids())
+      expect(names(r.project)).toEqual(['color-blue-100', 'color-blue-200', 'color-red-100', 'color-red-200', 'color-teal-100', 'color-teal-200', 'color-orange-100'])
+      const red = r.project.tokens.find((t) => t.id === r.tokenIds[0])!
+      expect(red.cells.ramp).toEqual({ wordId: findWordId(r.project, 'ramp', 'red') })
+      expect(r.project.tokens.find((t) => t.id === r.tokenIds[2])!.cells.ramp).toEqual({ unknown: 'teal' })
+      expect(red.values).toEqual({})
+      expect(red.status).toBe('draft')
+    })
+
+    it('keeps values and points aliases at the matching token for the new word', () => {
+      const p = project()
+      const withRed = duplicateTokensAs(p, ['blue100'], { columnId: 'ramp', words: ['red'], values: 'keep' }, (x) => `${x}-red`).project
+      expect(withRed.tokens[1]!.values).toEqual(blue('100').values)
+      // A set aliasing blue, copied with blue swapped for red: red-100 exists, red-200 doesn't.
+      const sem = [
+        tok('s1', 'base', { category: 'color', ramp: 'blue', step: '300' }, { value: { kind: 'alias', tokenId: 'blue100' } }),
+        tok('s2', 'base', { category: 'color', ramp: 'blue', step: '400' }, { value: { kind: 'alias', tokenId: 'blue200' } }),
+      ]
+      const q = { ...withRed, tokens: [...withRed.tokens, ...sem] }
+      const r = duplicateTokensAs(q, ['s1', 's2'], { columnId: 'ramp', words: ['red'], values: 'keep' }, ids())
+      const red100 = q.tokens.find((t) => tokenName(q, t) === 'color-red-100')!.id
+      expect(r.project.tokens.filter((t) => r.tokenIds.includes(t.id)).map((t) => t.values.default)).toEqual([
+        { kind: 'alias', tokenId: red100 },
+        { kind: 'alias', tokenId: 'blue200' },
+      ])
+      expect(r.repointed).toBe(1)
+    })
+
+    it('does nothing without rows or words', () => {
+      const p = project()
+      expect(duplicateTokensAs(p, [], { columnId: 'ramp', words: ['red'], values: 'keep' }).project).toBe(p)
+      expect(duplicateTokensAs(p, ['blue100'], { columnId: 'ramp', words: [' '], values: 'keep' }).project).toBe(p)
+    })
   })
 
   it('reorders', () => {

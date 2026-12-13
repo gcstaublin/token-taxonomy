@@ -91,7 +91,8 @@
   transition: background var(--duration-fast) var(--easing-out), border-color var(--duration-fast) var(--easing-out);
 }
 .checkbox[data-hovered] .box { border-color: var(--color-border-control-hover); }
-.checkbox[data-selected] .box { background: var(--color-fill-check); border-color: var(--color-fill-check); }
+.checkbox[data-selected] .box, .checkbox[data-indeterminate] .box { background: var(--color-fill-check); border-color: var(--color-fill-check); }
+.dash { width: 8px; height: 2px; background: currentColor; }
 .checkbox[data-disabled] { cursor: default; }
 .checkbox[data-disabled] .box { border-color: var(--color-border-subtle); }
 .checkbox[data-focus-visible] .box { outline: 1px solid var(--color-border-focus); outline-offset: 2px; }
