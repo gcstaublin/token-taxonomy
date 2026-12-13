@@ -151,8 +151,12 @@ function ResolveList(props: { project: Project; layer: Layer; unknown: Unknown[]
 
   const move = (u: Unknown, columnId: string) => moveUnknownWord(project, u.columnId, columnId, u.text)
   /** A move only counts if it would change at least one token. */
+  /** A replace only counts if its word is still there: undo can take it away. */
+  const hasWord = (u: Unknown, wordId: string) => !!project.columns.find((col) => col.id === u.columnId)?.words.some((w) => w.id === wordId)
   const ready = (u: Unknown, c: Choice) =>
-    c.kind === 'add' || (c.kind === 'replace' && !!c.wordId) || (c.kind === 'move' && !!c.columnId && move(u, c.columnId).moved > 0)
+    c.kind === 'add' ||
+    (c.kind === 'replace' && !!c.wordId && hasWord(u, c.wordId)) ||
+    (c.kind === 'move' && !!c.columnId && move(u, c.columnId).moved > 0)
   const readyCount = unknown.filter((u) => ready(u, choiceFor(u))).length
   /** Tokens each ready choice would change. A move can leave some tokens alone. */
   const changed = (u: Unknown, c: Choice) => {
@@ -215,7 +219,8 @@ function ResolveList(props: { project: Project; layer: Layer; unknown: Unknown[]
         const users = unknownWordUsers(project, u.columnId, u.text).length
         const words = byCloseness(u.text, project.columns.find((col) => col.id === u.columnId)?.words ?? [])
         const targets = layer.columns.filter((lc) => lc.columnId !== u.columnId && !lc.hidden).map((lc) => project.columns.find((col) => col.id === lc.columnId)!).filter(Boolean)
-        const isOpen = openKey === k
+        // If undo took away the word that was open, open the first one instead.
+        const isOpen = openKey === k || (u === unknown[0] && openKey !== '' && !unknown.some((x) => key(x) === openKey))
         const set = (next: Choice) => setChoices((all) => ({ ...all, [k]: next }))
         return (
           <div key={k} className={[styles.word, isOpen && styles.open].filter(Boolean).join(' ')}>
