@@ -8,7 +8,7 @@
 // `{placeholder.color}` and other placeholder references stay as text and are
 // rewritten to the placeholder's path for the chosen structure.
 
-import { PLACEHOLDER_GROUP, TOKEN_TYPES, type TokenType } from './types'
+import { NAME_SEPARATOR, PLACEHOLDER_GROUP, TOKEN_TYPES, type TokenType } from './types'
 import { parseReference } from './values'
 
 const ID_PREFIX = '@'
@@ -39,6 +39,20 @@ export function referenceToId(id: string): string {
 export function referencedPlaceholder(ref: string): TokenType | undefined {
   const [group, type, ...rest] = ref.split('.')
   if (group !== PLACEHOLDER_GROUP || rest.length || !type) return undefined
+  return (TOKEN_TYPES as readonly string[]).includes(type) ? (type as TokenType) : undefined
+}
+
+/**
+ * The placeholder type a reference in a token file names, in either export
+ * structure: `placeholder.color` (nested) or `placeholder-color` (flat).
+ * Inside the project only the nested form is stored.
+ */
+export function placeholderInFile(ref: string): TokenType | undefined {
+  const nested = referencedPlaceholder(ref)
+  if (nested) return nested
+  const prefix = PLACEHOLDER_GROUP + NAME_SEPARATOR
+  if (!ref.startsWith(prefix)) return undefined
+  const type = ref.slice(prefix.length)
   return (TOKEN_TYPES as readonly string[]).includes(type) ? (type as TokenType) : undefined
 }
 

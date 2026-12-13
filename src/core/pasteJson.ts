@@ -10,7 +10,7 @@
 
 import { convertLegacyValue } from './legacyValues'
 import { applyPaste, type NameMatch } from './pasteNames'
-import { encodeReferences, referencedPlaceholder } from './references'
+import { encodeReferences, placeholderInFile, rewriteReferences } from './references'
 import { indexProject, tokenPath } from './naming'
 import { resolveType } from './typeRules'
 import { parseReference } from './values'
@@ -84,10 +84,15 @@ export function readTokenJson(text: string): JsonRead {
       if (key.startsWith('$') && key !== ROOT_TOKEN) continue
       if (!isObject(child)) continue
       const childPath = key === ROOT_TOKEN ? path : [...path, key]
+      // This tool's generated placeholder tokens: values pointing to them become placeholders again.
+      // Nested export puts them in a placeholder group; flat export names them placeholder-<type>.
       if (childPath[0] === PLACEHOLDER_GROUP && childPath.length <= 2 && ('$value' in child || isObject(child))) {
-        // This tool's generated placeholder tokens: values pointing to them become placeholders again.
         if ('$value' in child) placeholders++
         else walk(child, childPath, groupType)
+        continue
+      }
+      if (childPath.length === 1 && '$value' in child && placeholderInFile(key)) {
+        placeholders++
         continue
       }
       if ('$value' in child) tokens.push(readToken(child, childPath, groupType, '$', notes))
@@ -100,7 +105,7 @@ export function readTokenJson(text: string): JsonRead {
   walk(root, [])
 
   if (legacy) notes.unshift({ message: `${legacy} token${legacy === 1 ? '' : 's'} used the older format (value and type without $), and ${legacy === 1 ? 'was' : 'were'} read the same way` })
-  if (placeholders) notes.push({ message: `The ${PLACEHOLDER_GROUP} group was left out: it's generated at export. Values pointing to it become placeholders.` })
+  if (placeholders) notes.push({ message: `The ${PLACEHOLDER_GROUP} tokens were left out: they're generated at export. Values pointing to them become placeholders.` })
   return { ok: true, tokens, notes }
 }
 
@@ -200,8 +205,10 @@ export function applyJsonPaste(
   const updates = new Map<string, Token>()
   items.forEach((item, i) => {
     const idFor = (ref: string) => {
-      const id = ids.get(ref)
-      if (!id && !referencedPlaceholder(ref)) unresolved.push({ index: i, ref })
+      // Nested export with $root writes a reference to a root token as {group.$root}.
+      const rootSuffix = `.${ROOT_TOKEN}`
+      const id = ids.get(ref.endsWith(rootSuffix) ? ref.slice(0, -rootSuffix.length) : ref)
+      if (!id && !placeholderInFile(ref)) unresolved.push({ index: i, ref })
       return id
     }
     const base = p.tokens.find((t) => t.id === tokenIds[i])!
@@ -224,9 +231,14 @@ function toValue(value: unknown, idFor: (ref: string) => string | undefined): To
   if (value === undefined) return { kind: 'placeholder' }
   const ref = parseReference(value)
   if (ref !== undefined) {
-    if (referencedPlaceholder(ref)) return { kind: 'placeholder' }
+    if (placeholderInFile(ref)) return { kind: 'placeholder' }
     const id = idFor(ref)
     return id ? { kind: 'alias', tokenId: id } : { kind: 'literal', value }
   }
-  return { kind: 'literal', value: encodeReferences(value, idFor) }
+  // Placeholder references inside composites are stored in the nested form, whichever structure the file used.
+  const nestedPlaceholders = rewriteReferences(value, (r) => {
+    const type = placeholderInFile(r)
+    return type ? `${PLACEHOLDER_GROUP}.${type}` : r
+  })
+  return { kind: 'literal', value: encodeReferences(nestedPlaceholders, idFor) }
 }
