@@ -5,7 +5,7 @@
   padding: var(--space-6); border: 1px solid var(--color-border-default); border-left: 3px solid var(--color-text-block);
   background: var(--color-bg-subtle);
 }
-.title { margin: 0; font-size: var(--font-size-lg); font-weight: var(--font-weight-bold); color: var(--color-text-strong); text-wrap: balance; }
+.title { outline: none; margin: 0; font-size: var(--font-size-lg); font-weight: var(--font-weight-bold); color: var(--color-text-strong); text-wrap: balance; }
 .detail { margin: 0; color: var(--color-text-default); overflow-wrap: anywhere; }
 .note { margin: 0; color: var(--color-text-muted); font-size: var(--font-size-sm); }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin-top: var(--space-2); }

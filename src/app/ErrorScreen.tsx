@@ -2,8 +2,8 @@
 // It uses plain elements and its own styles only: nothing from the store, the
 // UI kit or storage reads that could fail the same way.
 
-import { Component, useMemo, useState, type ErrorInfo, type ReactNode } from 'react'
-import { serializeProject } from '../core'
+import { Component, useEffect, useMemo, useRef, useState, type ErrorInfo, type ReactNode } from 'react'
+import { PROJECT_FILE_EXTENSION, serializeProject } from '../core'
 import { errorDetails, explainError, rememberedProject } from './errorReport'
 import { downloadText, fileNameFor } from './files'
 import { STORAGE_KEY } from './storage'
@@ -40,7 +40,7 @@ function recoverable(): { fileName: string; text: string } | null {
   }
   try {
     const text = localStorage.getItem(STORAGE_KEY)
-    if (text) return { fileName: 'saved-project.json', text }
+    if (text) return { fileName: 'saved-project' + PROJECT_FILE_EXTENSION, text }
   } catch {
     // Storage is blocked: nothing to offer.
   }
@@ -74,6 +74,13 @@ export function ErrorScreen({ error, componentStack }: { error: unknown; compone
     [error, componentStack, time],
   )
   const [copied, setCopied] = useState<'yes' | 'failed' | null>(null)
+  // What had focus is gone with the app, so start keyboard and screen reader users
+  // here. A frame later, so focus handling in the app being torn down can't undo it.
+  const heading = useRef<HTMLHeadingElement>(null)
+  useEffect(() => {
+    const f = requestAnimationFrame(() => heading.current?.focus())
+    return () => cancelAnimationFrame(f)
+  }, [])
 
   const copy = async () => {
     try {
@@ -87,8 +94,10 @@ export function ErrorScreen({ error, componentStack }: { error: unknown; compone
 
   return (
     <main className={styles.screen}>
-      <div className={styles.inner} role="alert">
-        <h1 className={styles.title}>{title}</h1>
+      <div className={styles.inner}>
+        <h1 className={styles.title} ref={heading} tabIndex={-1}>
+          {title}
+        </h1>
         <p className={styles.detail}>{detail}</p>
         {project && (
           <p className={styles.note}>
@@ -111,7 +120,7 @@ export function ErrorScreen({ error, componentStack }: { error: unknown; compone
             {copied === 'yes' ? 'Copied.' : copied === 'failed' ? "Couldn't copy. Select the details below instead." : ''}
           </span>
         </div>
-        <details className={styles.more} open={copied === 'failed'}>
+        <details className={styles.more} open={copied === 'failed' || undefined}>
           <summary>Error details</summary>
           <pre className={styles.pre}>{details}</pre>
         </details>

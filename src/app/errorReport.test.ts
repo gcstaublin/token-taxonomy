@@ -5,7 +5,7 @@ import { errorDetails, explainError, rememberedProject, rememberProject } from '
 describe('explainError', () => {
   it('explains blocked storage in plain words', () => {
     const e = new DOMException('The operation is insecure.', 'SecurityError')
-    expect(explainError(e).title).toBe('This browser is blocking storage for this site.')
+    expect(explainError(e).title).toBe('This browser is probably blocking storage for this site.')
   })
 
   it('explains full storage', () => {
@@ -23,6 +23,10 @@ describe('explainError', () => {
   it('copes with something thrown that is not an Error', () => {
     expect(explainError('boom').detail).toBe('boom')
     expect(explainError(undefined).detail).toBe('undefined')
+  })
+
+  it("doesn't throw for a value that can't be turned into a string", () => {
+    expect(explainError(Object.create(null)).detail).toBe('[object Object]')
   })
 })
 

@@ -23,8 +23,9 @@ export function explainError(error: unknown): Explained {
   const name = error instanceof Error || error instanceof DOMException ? error.name : ''
   if (name === 'SecurityError') {
     return {
-      title: 'This browser is blocking storage for this site.',
-      detail: "Your work can't be saved here. Allow site data for this page in the browser's settings, then reload.",
+      // Storage is the likely cause in this app, but other browser APIs throw this too.
+      title: 'This browser is probably blocking storage for this site.',
+      detail: "If so, your work can't be saved here. Allow site data for this page in the browser's settings, then reload.",
     }
   }
   if (name === 'QuotaExceededError') {
@@ -38,7 +39,12 @@ export function explainError(error: unknown): Explained {
 
 function messageOf(error: unknown): string {
   if (error instanceof Error || error instanceof DOMException) return error.message || error.name
-  return String(error)
+  // Some values can't be turned into a string; the screen must not throw too.
+  try {
+    return String(error)
+  } catch {
+    return Object.prototype.toString.call(error)
+  }
 }
 
 /** Everything useful in a bug report, as plain text. */
