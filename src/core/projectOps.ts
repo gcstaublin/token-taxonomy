@@ -353,6 +353,90 @@ export function duplicateToken(p: Project, tokenId: string, newId: IdMaker = mak
   return { project: { ...p, tokens: insertAfter(p.tokens, copy, tokenId) }, tokenId: id }
 }
 
+/**
+ * Copies of several tokens, as drafts, placed together after the last of them
+ * and in table order, so a set of rows can be repeated as a block.
+ */
+export function duplicateTokens(p: Project, tokenIds: Iterable<string>, newId: IdMaker = makeId): { project: Project; tokenIds: string[] } {
+  const ids = new Set(tokenIds)
+  const sources = p.tokens.filter((t) => ids.has(t.id))
+  if (!sources.length) return { project: p, tokenIds: [] }
+  const copies = sources.map((t): Token => ({ ...structuredClone(t), id: newId('tok'), status: 'draft' }))
+  return { project: { ...p, tokens: insertAllAfter(p.tokens, copies, sources.at(-1)!.id) }, tokenIds: copies.map((t) => t.id) }
+}
+
+export type DuplicateAs = {
+  /** The column whose word changes in the copies. */
+  columnId: string
+  /** One set of copies per word, in this order. */
+  words: string[]
+  /**
+   * keep: copy values, and point each alias at the matching token for the new
+   * word when one exists (blue-100 becomes red-100). clear: leave values empty.
+   */
+  values: 'keep' | 'clear'
+}
+
+/**
+ * Repeat a set of tokens with one word swapped, such as the blue ramp as red
+ * and orange. Copies are drafts, placed together after the last source token.
+ */
+export function duplicateTokensAs(
+  p: Project,
+  tokenIds: Iterable<string>,
+  as: DuplicateAs,
+  newId: IdMaker = makeId,
+): { project: Project; tokenIds: string[]; repointed: number } {
+  const ids = new Set(tokenIds)
+  const sources = p.tokens.filter((t) => ids.has(t.id))
+  const words = [...new Set(as.words.map(norm).filter(Boolean))]
+  if (!sources.length || !words.length) return { project: p, tokenIds: [], repointed: 0 }
+
+  const copies: Token[] = []
+  for (const text of words) {
+    const word = findWord(p, as.columnId, text)
+    const cell: Cell = word ? { wordId: word.id } : { unknown: text }
+    for (const source of sources) {
+      const copy: Token = { ...structuredClone(source), id: newId('tok'), status: 'draft' }
+      copy.cells[as.columnId] = cell
+      if (as.values === 'clear') copy.values = {}
+      copies.push(copy)
+    }
+  }
+
+  // Point copied aliases at the token for the new word, matched by the words in
+  // every column: alias blue-100 from a blue token becomes red-100 in the red copy.
+  let repointed = 0
+  if (as.values === 'keep') {
+    const all = [...p.tokens, ...copies]
+    const key = (t: Token, swap?: { from: string; to: string }) =>
+      t.layerId + '\u0000' + Object.entries(t.cells)
+        .map(([columnId, c]) => {
+          const text = cellWordText(p, columnId, c)
+          return `${columnId}=${swap && text === swap.from ? swap.to : text}`
+        })
+        .sort()
+        .join('\u0000')
+    const byKey = new Map<string, string>()
+    for (const t of all) if (!byKey.has(key(t))) byKey.set(key(t), t.id)
+    copies.forEach((copy, i) => {
+      const source = sources[i % sources.length]!
+      const value = copy.values[DEFAULT_MODE]
+      const from = cellWordText(p, as.columnId, source.cells[as.columnId])
+      if (value?.kind !== 'alias' || from === undefined) return
+      const target = all.find((t) => t.id === value.tokenId)
+      if (!target) return
+      const match = byKey.get(key(target, { from, to: words[Math.floor(i / sources.length)]! }))
+      if (match && match !== target.id) {
+        copy.values = { ...copy.values, [DEFAULT_MODE]: { ...value, tokenId: match } }
+        repointed++
+      }
+    })
+  }
+
+  return { project: { ...p, tokens: insertAllAfter(p.tokens, copies, sources.at(-1)!.id) }, tokenIds: copies.map((t) => t.id), repointed }
+}
+
 export function removeTokens(p: Project, tokenIds: Iterable<string>): Project {
   const ids = new Set(tokenIds)
   const lastExportedNames = { ...p.lastExportedNames }
@@ -413,6 +497,20 @@ function insertAfter<T extends { id: string }>(list: T[], item: T, afterId?: str
   const i = afterId ? next.findIndex((x) => x.id === afterId) : -1
   next.splice(i < 0 ? next.length : i + 1, 0, item)
   return next
+}
+
+function insertAllAfter<T extends { id: string }>(list: T[], items: T[], afterId: string): T[] {
+  const next = [...list]
+  const i = next.findIndex((x) => x.id === afterId)
+  next.splice(i < 0 ? next.length : i + 1, 0, ...items)
+  return next
+}
+
+/** The text a cell shows: its word's text, or the unknown text typed into it. */
+function cellWordText(p: Project, columnId: string, cell: Cell | undefined): string | undefined {
+  if (!cell) return undefined
+  if ('unknown' in cell) return cell.unknown
+  return p.columns.find((c) => c.id === columnId)?.words.find((w) => w.id === cell.wordId)?.text
 }
 
 function moveBy<T>(list: T[], match: (x: T) => boolean, delta: -1 | 1): T[] {

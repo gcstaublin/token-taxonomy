@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import {
   Button as AriaButton,
   Cell,
@@ -26,6 +26,9 @@ import {
   cellText,
   DEFAULT_MODE,
   duplicateToken,
+  duplicateTokens,
+  duplicateTokensAs,
+  makeId,
   columnGroups,
   indexProject,
   moveTokens,
@@ -37,6 +40,7 @@ import {
   TOKEN_TYPES,
   updateToken,
   type Analysis,
+  type DuplicateAs,
   type Column as TaxColumn,
   type Issue,
   type Layer,
@@ -50,7 +54,8 @@ import { EditableCell, TextEditor, type Suggestion } from './cells'
 import { onGridKeyDownCapture } from './editKeys'
 import { formatValue, parseValueText } from './valueText'
 import { NameBar } from './NameBar'
-import { GripIcon, MoreIcon, PasteIcon, PlusIcon } from '../ui/icons'
+import { CloseIcon, CopyIcon, GripIcon, MoreIcon, PasteIcon, PlusIcon } from '../ui/icons'
+import { DuplicateAsDialog } from './DuplicateAsDialog'
 import { PastePanel } from './PastePanel'
 import styles from './TokensScreen.module.css'
 
@@ -85,6 +90,8 @@ export function TokensScreen({ params = '' }: { params?: string }) {
   const [detailsFor, setDetailsFor] = useState<string>()
   const [selectedId, setSelectedId] = useState<string>()
   const [pasting, setPasting] = useState(false)
+  const [checked, setChecked] = useState<ReadonlySet<string>>(new Set())
+  const [duplicatingAs, setDuplicatingAs] = useState(false)
   const [confirm, confirmDialog] = useConfirm()
 
   const layer = project.layers.find((l) => l.id === layerId) ?? project.layers[0]!
@@ -106,19 +113,23 @@ export function TokensScreen({ params = '' }: { params?: string }) {
   }
   const layerTokens = project.tokens.filter((t) => t.layerId === layer.id)
   const rows = layerTokens.filter(matches)
+  // Selection covers the rows on show: switching layers or filtering drops the rest.
+  const selection = rows.filter((t) => checked.has(t.id)).map((t) => t.id)
+  useEffect(() => setChecked(new Set()), [layer.id])
 
   const blocking = new Set(analysis.issues.filter((i) => i.severity === 'block').map((i) => i.tokenId)).size
   const flagged = new Set(analysis.issues.filter((i) => i.severity === 'flag' && i.code !== 'placeholder').map((i) => i.tokenId)).size
 
-  const deleteToken = async (id: string) => {
-    const dependents = aliasesTo(project, [id])
+  const deleteTokens = async (ids: string[]) => {
+    const many = ids.length > 1
+    const dependents = aliasesTo(project, ids)
     if (dependents.length) {
       const ok = await confirm({
-        title: 'Delete this token?',
+        title: many ? `Delete ${ids.length} tokens?` : 'Delete this token?',
         message: (
           <>
             <p>
-              {dependents.length} token{dependents.length === 1 ? ' points' : 's point'} to it and will block export until you change{' '}
+              {dependents.length} token{dependents.length === 1 ? ' points' : 's point'} to {many ? 'them' : 'it'} and will block export until you change{' '}
               {dependents.length === 1 ? 'it' : 'them'}:
             </p>
             <ul>
@@ -135,7 +146,26 @@ export function TokensScreen({ params = '' }: { params?: string }) {
       })
       if (!ok) return
     }
-    change('Delete token', (p) => removeTokens(p, [id]))
+    change(many ? `Delete ${ids.length} tokens` : 'Delete token', (p) => removeTokens(p, ids))
+    setChecked((c) => new Set([...c].filter((id) => !ids.includes(id))))
+  }
+
+  // Ids are made up front, so the change gives the same copies however often it runs.
+  const newIds = (n: number) => Array.from({ length: n }, () => makeId('tok'))
+  const fromPool = (pool: string[]) => {
+    let i = 0
+    return () => pool[i++]!
+  }
+  const duplicateSelection = () => {
+    const pool = newIds(selection.length)
+    change(`Duplicate ${selection.length} tokens`, (p) => duplicateTokens(p, selection, fromPool(pool)).project)
+    setChecked(new Set(pool))
+  }
+  const duplicateSelectionAs = (as: DuplicateAs, label: string, count: number) => {
+    const pool = newIds(count)
+    change(label, (p) => duplicateTokensAs(p, selection, as, fromPool(pool)).project)
+    setChecked(new Set(pool))
+    setDuplicatingAs(false)
   }
 
   return (
@@ -204,11 +234,22 @@ export function TokensScreen({ params = '' }: { params?: string }) {
             analysis={analysis}
             issues={issues}
             onDetails={setDetailsFor}
-            onDelete={deleteToken}
+            onDelete={(id) => deleteTokens([id])}
+            checked={checked}
+            onCheck={setChecked}
             onSelect={setSelectedId}
             selectedId={selectedId}
             filtered={filter !== 'all'}
           />
+          {selection.length > 0 ? (
+            <SelectionBar
+              count={selection.length}
+              onDuplicate={duplicateSelection}
+              onDuplicateAs={() => setDuplicatingAs(true)}
+              onDelete={() => deleteTokens(selection)}
+              onClear={() => setChecked(new Set())}
+            />
+          ) : (
           <div className={styles.below}>
             <Button variant="quiet" onPress={() => change('Add token', (p) => addToken(p, layer.id, layerTokens.at(-1)?.id).project)}>
               <PlusIcon />
@@ -227,7 +268,11 @@ export function TokensScreen({ params = '' }: { params?: string }) {
               </span>
             )}
           </div>
+          )}
         </>
+      )}
+      {duplicatingAs && selection.length > 0 && (
+        <DuplicateAsDialog project={project} layer={layer} tokenIds={selection} onClose={() => setDuplicatingAs(false)} onDuplicate={duplicateSelectionAs} />
       )}
 
       {detailsFor && project.tokens.some((t) => t.id === detailsFor) && (
@@ -260,6 +305,8 @@ function TokenTable(props: {
   onSelect: (id: string) => void
   selectedId?: string
   filtered: boolean
+  checked: ReadonlySet<string>
+  onCheck: (ids: ReadonlySet<string>) => void
 }) {
   const { project, layer, analysis } = props
   const { change } = useProject()
@@ -281,13 +328,50 @@ function TokenTable(props: {
     onReorder: (e) => change('Reorder tokens', (p) => moveTokens(p, [...e.keys].map(String), String(e.target.key), e.target.dropPosition === 'before' ? 'before' : 'after')),
   })
 
+  // Row selection: a checkbox per row, Shift for a range from the last one
+  // clicked, Space on a cell to toggle its row, Escape to clear.
+  const rowIds = props.rows.map((t) => t.id)
+  const checkedCount = rowIds.filter((id) => props.checked.has(id)).length
+  const anchor = useRef<string>(undefined)
+  const shift = useRef(false)
+  const check = (id: string, on: boolean) => {
+    const next = new Set(props.checked)
+    const from = anchor.current ? rowIds.indexOf(anchor.current) : -1
+    const to = rowIds.indexOf(id)
+    const range = shift.current && from >= 0 ? rowIds.slice(Math.min(from, to), Math.max(from, to) + 1) : [id]
+    for (const r of range) on ? next.add(r) : next.delete(r)
+    anchor.current = id
+    props.onCheck(next)
+  }
+  const onSelectionKeys = (e: KeyboardEvent<HTMLElement>) => {
+    const target = e.target as HTMLElement
+    if (!target.matches('[role=gridcell], [role=rowheader]')) return
+    const id = target.closest<HTMLElement>('[data-token-id]')?.dataset.tokenId
+    if (e.key === ' ' && id) {
+      e.preventDefault()
+      e.stopPropagation()
+      shift.current = e.shiftKey
+      check(id, !props.checked.has(id))
+    } else if (e.key === 'Escape' && checkedCount > 0) {
+      e.stopPropagation()
+      props.onCheck(new Set())
+    } else if (e.key === 'a' && (e.metaKey || e.ctrlKey)) {
+      e.preventDefault()
+      e.stopPropagation()
+      props.onCheck(new Set(rowIds))
+    }
+  }
+
   const nameForId = (id: string) => analysis.tokens.get(id)?.name
   const idForName = (name: string) => [...analysis.tokens.values()].find((t) => t.name === name)?.token.id
 
   return (
     <div
       className={cls(styles.tableWrap, banded && styles.banded)}
-      onKeyDownCapture={onGridKeyDownCapture}
+      onKeyDownCapture={(e) => {
+        onSelectionKeys(e)
+        if (!e.isPropagationStopped()) onGridKeyDownCapture(e)
+      }}
       onFocus={() => {
         // Read where focus ended up, not the event's target: entering the table
         // with Shift+Tab lands on the last row's last control first, and React
@@ -300,7 +384,18 @@ function TokenTable(props: {
         <TableHeader>
           <Column className={styles.th}>
             {band()}
-            <span className={styles.srOnly}>Reorder</span>
+            <span className={styles.selectCell}>
+              <Checkbox
+                aria-label="Select all rows"
+                isSelected={rowIds.length > 0 && checkedCount === rowIds.length}
+                isIndeterminate={checkedCount > 0 && checkedCount < rowIds.length}
+                isDisabled={rowIds.length === 0}
+                onChange={() => props.onCheck(checkedCount === rowIds.length ? new Set() : new Set(rowIds))}
+              >
+                {null}
+              </Checkbox>
+              <span className={styles.srOnly}>Select and reorder</span>
+            </span>
           </Column>
           {columns.map((c, i) => {
             const g = groups[i]!
@@ -352,12 +447,21 @@ function TokenTable(props: {
                 key={token.id}
                 id={token.id}
                 data-token-id={token.id}
-                className={[styles.row, props.selectedId === token.id && styles.selected].filter(Boolean).join(' ')}
+                className={cls(styles.row, props.selectedId === token.id && styles.selected, props.checked.has(token.id) && styles.checked)}
               >
                 <Cell className={styles.td}>
-                  <AriaButton slot="drag" className={styles.drag} aria-label="Drag to reorder">
-                    <GripIcon />
-                  </AriaButton>
+                  <span
+                    className={styles.selectCell}
+                    onPointerDownCapture={(e) => (shift.current = e.shiftKey)}
+                    onKeyDownCapture={(e) => (shift.current = e.shiftKey)}
+                  >
+                    <Checkbox aria-label={`Select ${a?.name || 'row'}`} isSelected={props.checked.has(token.id)} onChange={(on) => check(token.id, on)}>
+                      {null}
+                    </Checkbox>
+                    <AriaButton slot="drag" className={styles.drag} aria-label="Drag to reorder">
+                      <GripIcon />
+                    </AriaButton>
+                  </span>
                 </Cell>
                 {columns.map((c, i) => {
                   const cell = token.cells[c.columnId]
@@ -468,6 +572,33 @@ function TokenTable(props: {
           })}
         </TableBody>
       </Table>
+    </div>
+  )
+}
+
+/** Takes the place of the bar below the table while rows are selected. */
+function SelectionBar(props: { count: number; onDuplicate: () => void; onDuplicateAs: () => void; onDelete: () => void; onClear: () => void }) {
+  return (
+    <div className={styles.selectionBar} role="toolbar" aria-label="Selected tokens">
+      <span className={styles.selectionCount} aria-live="polite">
+        {props.count} selected
+      </span>
+      <Button variant="quiet" onPress={props.onDuplicate}>
+        <CopyIcon />
+        Duplicate
+      </Button>
+      <Button variant="quiet" onPress={props.onDuplicateAs}>
+        <CopyIcon />
+        Duplicate as…
+      </Button>
+      <Button variant="quiet" onPress={props.onDelete}>
+        Delete
+      </Button>
+      <span className={styles.selectionHint}>Shift-click a checkbox to select a range. Space selects the focused row.</span>
+      <Button variant="quiet" onPress={props.onClear} aria-label="Clear selection">
+        <CloseIcon />
+        Clear
+      </Button>
     </div>
   )
 }
