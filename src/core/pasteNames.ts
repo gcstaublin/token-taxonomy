@@ -16,20 +16,82 @@ import { NAME_SEPARATOR, type Cell, type Layer, type Project, type Token } from 
 /**
  * The names in pasted text, one per line (commas and semicolons also separate).
  * Accepts CSS custom properties (`--color-bg: #fff;`), Sass variables
- * (`$color-bg`), quoted strings and blank lines. Duplicates are kept once.
+ * (`$color-bg`), a `:root { … }` block, quoted strings and blank lines.
+ * Duplicates are kept once.
+ *
+ * A declaration's value is dropped before anything is split on commas, so
+ * font stacks and `rgba()` don't turn into names. A value that carries on to
+ * the next line (after a trailing comma or inside brackets) is dropped too,
+ * up to the next declaration. Comments, including ones over several lines,
+ * are left out.
  */
+/** A line that starts a declaration: `--name:`, `$name:` or `@name:`. */
+const DECLARATION = /^(--|\$|@)[\w-]+\s*:/
+
 export function parseNameList(text: string): string[] {
   const out: string[] = []
   const seen = new Set<string>()
-  for (const raw of text.split(/[\r\n,;]+/)) {
-    let line = raw.trim()
-    if (!line || line.startsWith('//') || line.startsWith('/*') || line.startsWith('*')) continue
-    line = line.replace(/^var\(\s*/, '').replace(/\)$/, '')
-    line = line.split(':')[0]!.trim() // drop a value after the name
-    line = line.replace(/^["'`]|["'`]$/g, '').replace(/^(--|\$|@)/, '').trim()
-    if (!line || seen.has(line)) continue
-    seen.add(line)
-    out.push(line)
+  const add = (raw: string) => {
+    let name = raw.trim()
+    name = name.replace(/^var\(\s*/, '').replace(/\)$/, '')
+    name = name.replace(/^["'`]|["'`]$/g, '').replace(/^(--|\$|@)/, '').trim()
+    if (!name || seen.has(name)) return
+    seen.add(name)
+    out.push(name)
+  }
+  const brackets = (s: string) => (s.match(/[([]/g)?.length ?? 0) - (s.match(/[)\]]/g)?.length ?? 0)
+
+  // While a declaration's value carries on past the end of a line.
+  let inValue = false
+  let depth = 0
+  const valueGoesOn = (value: string, endsStatement: boolean) => {
+    depth += brackets(value)
+    const v = value.trim()
+    return !endsStatement && (depth > 0 || v === '' || v.endsWith(','))
+  }
+
+  // Inside a /* … */ comment, which can span lines.
+  let inComment = false
+  const withoutComments = (line: string) => {
+    let kept = ''
+    let rest = line
+    while (rest) {
+      const at = rest.indexOf(inComment ? '*/' : '/*')
+      if (at < 0) {
+        if (!inComment) kept += rest
+        break
+      }
+      if (!inComment) kept += rest.slice(0, at)
+      rest = rest.slice(at + 2)
+      inComment = !inComment
+    }
+    return kept
+  }
+
+  for (const line of text.split(/\r\n?|\n/)) {
+    const parts = withoutComments(line).split(';')
+    parts.forEach((part, i) => {
+      const endsStatement = i < parts.length - 1
+      const piece = part.trim()
+      // A value left open (an unclosed bracket, or nothing after the colon) ends where the next declaration starts.
+      if (inValue && !DECLARATION.test(piece)) {
+        inValue = valueGoesOn(piece, endsStatement)
+        return
+      }
+      inValue = false
+      depth = 0
+      if (!piece || piece.startsWith('//') || piece.startsWith('/*') || piece.startsWith('*')) return
+      // A selector line such as `:root {`, and the closing brace.
+      if (piece.endsWith('{') || piece === '}') return
+      const colon = piece.indexOf(':')
+      if (colon >= 0) {
+        add(piece.slice(0, colon))
+        inValue = valueGoesOn(piece.slice(colon + 1), endsStatement)
+      } else {
+        // var(--name, fallback): the fallback is a value, not a name.
+        for (const name of piece.replace(/var\(\s*(--[^,)\s]+)[^)]*\)/g, 'var($1)').split(',')) add(name)
+      }
+    })
   }
   return out
 }
