@@ -48,8 +48,8 @@ function checkProject(p: unknown): string | undefined {
   if (!isObj(p.lastExportedNames)) return 'The project is missing its export history.'
 
   for (const c of p.columns) {
-    if (!isObj(c) || !isStr(c.id) || !isStr(c.label) || !Array.isArray(c.words)) return 'A column is malformed.'
-    if (!c.words.every((w) => isObj(w) && isStr(w.id) && isStr(w.text))) return `A word in ${c.label} is malformed.`
+    if (!isObj(c) || !isStr(c.id) || !isStr(c.label) || !isOptStr(c.help) || !Array.isArray(c.words)) return 'A column is malformed.'
+    if (!c.words.every((w) => isObj(w) && isStr(w.id) && isStr(w.text) && isOptStr(w.description))) return `A word in ${c.label} is malformed.`
   }
   if (p.layers.length === 0) return 'The project needs at least one layer.'
   for (const l of p.layers) {
@@ -59,15 +59,29 @@ function checkProject(p: unknown): string | undefined {
       return `A column in layer ${l.name} is malformed.`
   }
   for (const r of p.typeRules) {
-    if (!isObj(r) || !isStr(r.id) || !(TOKEN_TYPES as readonly unknown[]).includes(r.type) || !Array.isArray(r.when))
-      return 'A type rule is malformed.'
+    if (!isObj(r) || !isStr(r.id) || !isTokenType(r.type) || !Array.isArray(r.when)) return 'A type rule is malformed.'
+    if (!r.when.every((w) => isObj(w) && isStr(w.columnId) && isStr(w.wordId))) return 'A condition in a type rule is malformed.'
   }
   for (const t of p.tokens) {
     if (!isObj(t) || !isStr(t.id) || !isStr(t.layerId) || !isObj(t.cells) || !isObj(t.values)) return 'A token is malformed.'
     if (t.status !== 'draft' && t.status !== 'approved') return 'A token has an unknown status.'
+    for (const cell of Object.values(t.cells)) {
+      if (!isCell(cell)) return 'A cell in a token is malformed.'
+    }
     for (const v of Object.values(t.values)) {
       if (!isObj(v) || !['placeholder', 'alias', 'literal'].includes(v.kind as string)) return 'A token value is malformed.'
+      if (v.kind === 'alias' && !isStr(v.tokenId)) return 'A token alias is missing the token it points to.'
     }
+    if (t.typeOverride !== undefined && !isTokenType(t.typeOverride)) return 'A token has an unknown type.'
+    if (![t.description, t.owner, t.notes].every(isOptStr)) return 'A token description, owner or notes is not text.'
+    if (t.deprecated !== undefined && typeof t.deprecated !== 'boolean' && !isStr(t.deprecated)) return 'A token is malformed.'
+    if (t.otherExtensions !== undefined && !isObj(t.otherExtensions)) return 'A token is malformed.'
   }
+  if (!Object.values(p.lastExportedNames).every(isStr)) return 'The project\'s export history is malformed.'
   return undefined
 }
+
+const isOptStr = (v: unknown) => v === undefined || isStr(v)
+const isTokenType = (v: unknown) => (TOKEN_TYPES as readonly unknown[]).includes(v)
+/** A cell holds a word from its column, or text that isn't one of its words yet. */
+const isCell = (c: unknown) => isObj(c) && (isStr(c.wordId) || isStr(c.unknown))

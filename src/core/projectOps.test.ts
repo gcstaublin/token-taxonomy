@@ -212,6 +212,23 @@ describe('tokens', () => {
 })
 
 describe('project file', () => {
+  it('accepts cells, aliases and optional fields of the right shape', () => {
+    const p = makeProject({
+      tokens: [
+        tok('a', 'semantic', { category: 'color' }),
+        {
+          ...tok('b', 'semantic', {}),
+          cells: { category: { unknown: 'colour' } },
+          values: { default: { kind: 'alias', tokenId: 'a' } },
+          typeOverride: 'color',
+          description: 'Brand fill',
+          deprecated: 'Use a',
+        },
+      ],
+    })
+    expect(parseProject(serializeProject(p))).toEqual({ ok: true, project: p })
+  })
+
   it('round-trips', () => {
     const p = makeProject({ tokens: [tok('a', 'semantic', { category: 'color' })] })
     expect(parseProject(serializeProject(p))).toEqual({ ok: true, project: p })
@@ -223,6 +240,34 @@ describe('project file', () => {
     ['missing layers', JSON.stringify({ kind: 'token-taxonomy-project', project: { formatVersion: 1, name: 'x' } }), 'token file'],
     ['bad token', serializeProject({ ...makeProject(), tokens: [{ id: 'a' } as never] }), 'token is malformed'],
     ['newer', serializeProject({ ...makeProject(), formatVersion: 99 }), 'newer version'],
+  ])('rejects %s', (_, text, message) => {
+    const r = parseProject(text)
+    expect(r.ok).toBe(false)
+    if (!r.ok) expect(r.error).toContain(message)
+  })
+
+  // Each passes the outer checks but used to crash the app once opened (#18).
+  const withToken = (fields: Record<string, unknown>) =>
+    serializeProject(makeProject({ tokens: [{ ...tok('a', 'semantic', { category: 'color' }), ...fields } as never] }))
+  it.each([
+    ['a cell that is plain text', withToken({ cells: { category: 'red' } }), 'cell in a token'],
+    ['a cell with neither word nor text', withToken({ cells: { category: {} } }), 'cell in a token'],
+    ['a cell with a numeric word id', withToken({ cells: { category: { wordId: 3 } } }), 'cell in a token'],
+    ['an alias with no token', withToken({ values: { default: { kind: 'alias' } } }), 'alias'],
+    ['an unknown type override', withToken({ typeOverride: 'colour' }), 'unknown type'],
+    ['a description that is not text', withToken({ description: 5 }), 'not text'],
+    ['a deprecation that is a number', withToken({ deprecated: 1 }), 'token is malformed'],
+    [
+      'a type rule condition without a word',
+      serializeProject(makeProject({ typeRules: [{ id: 'r', type: 'color', when: [{ columnId: 'category' }] } as never] })),
+      'condition in a type rule',
+    ],
+    [
+      'a type rule condition that is text',
+      serializeProject(makeProject({ typeRules: [{ id: 'r', type: 'color', when: ['category'] } as never] })),
+      'condition in a type rule',
+    ],
+    ['an export history that is not text', serializeProject({ ...makeProject(), lastExportedNames: { a: 1 } as never }), 'export history'],
   ])('rejects %s', (_, text, message) => {
     const r = parseProject(text)
     expect(r.ok).toBe(false)
