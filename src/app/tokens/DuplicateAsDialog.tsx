@@ -4,7 +4,7 @@
 
 import { useMemo, useState } from 'react'
 import { Input, Label, Radio, RadioGroup, TextField } from 'react-aria-components'
-import { analyze, cellText, duplicateTokensAs, indexProject, type DuplicateAs, type Layer, type Project } from '../../core'
+import { analyze, cellText, duplicateTokensAs, indexProject, referencedIds, type DuplicateAs, type Layer, type Project } from '../../core'
 import { Button, ModalDialog, Select } from '../ui/ui'
 import uiStyles from '../ui/ui.module.css'
 import styles from './DuplicateAsDialog.module.css'
@@ -48,10 +48,16 @@ export function DuplicateAsDialog(props: {
 
   const [columnId, setColumnId] = useState(() => defaultColumn(project, layer, tokenIds) ?? '')
   const [text, setText] = useState('')
-  // Literal values, such as blue's hex codes, rarely suit the new word; aliases
-  // can follow it, so they're kept when that's all the rows hold.
+  // Literal values, such as blue's hex codes, rarely suit the new word. Aliases,
+  // and literals that refer to other tokens (a border's colour), can follow it,
+  // so they're kept when that's all the rows hold.
   const [values, setValues] = useState<DuplicateAs['values']>(() =>
-    tokens.some((t) => t.values.default?.kind === 'literal') ? 'clear' : 'keep',
+    tokens.some((t) => {
+      const v = t.values.default
+      return v?.kind === 'literal' && !referencedIds(v.value).length
+    })
+      ? 'clear'
+      : 'keep',
   )
 
   const column = index.columns.get(columnId)

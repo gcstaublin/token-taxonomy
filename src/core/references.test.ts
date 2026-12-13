@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { decodeReferences, encodeReferences, referencedPlaceholder } from './references'
+import { decodeReferences, encodeReferences, referencedIds, referencedPlaceholder } from './references'
 
 describe('composite references', () => {
   const ids: Record<string, string> = { 'color-red': 't1', 'space-sm': 't2' }
@@ -28,5 +28,12 @@ describe('composite references', () => {
     expect(referencedPlaceholder('placeholder.color')).toBe('color')
     expect(referencedPlaceholder('placeholder.nope')).toBeUndefined()
     expect(referencedPlaceholder('placeholder.color.x')).toBeUndefined()
+  })
+})
+
+describe('referencedIds', () => {
+  it('lists the tokens a value refers to, leaving out names and placeholders', () => {
+    expect(referencedIds({ color: '{@a}', width: '{@b}', style: 'solid', other: '{placeholder.color}', typed: '{color-red}' })).toEqual(['a', 'b'])
+    expect(referencedIds({ colorSpace: 'srgb', components: [1, 0, 0] })).toEqual([])
   })
 })

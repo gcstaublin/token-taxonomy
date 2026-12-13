@@ -69,3 +69,14 @@ export function rewriteReferences(value: unknown, fn: (ref: string) => string): 
     return ref === undefined ? s : `{${fn(ref)}}`
   })
 }
+
+/** The token IDs a value refers to, in order. */
+export function referencedIds(value: unknown): string[] {
+  const ids: string[] = []
+  rewriteReferences(value, (ref) => {
+    const id = referencedId(ref)
+    if (id !== undefined) ids.push(id)
+    return ref
+  })
+  return ids
+}
