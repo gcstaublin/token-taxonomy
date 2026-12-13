@@ -247,13 +247,22 @@ function LayerCard({ layer, index, confirm }: { layer: Layer; index: number; con
                     />
                   </td>
                   <td>
-                    <Checkbox isSelected={lc.required} onChange={(v) => edit('Change required', (p) => updateLayerColumn(p, layer.id, lc.columnId, { required: v }))}>
-                      <span className={styles.srOnly}>{label} required</span>
+                    {/* Required and Hidden exclude each other; a box that is already ticked can always be unticked. */}
+                    <Checkbox
+                      isSelected={lc.required}
+                      isDisabled={lc.hidden && !lc.required}
+                      onChange={(v) => edit('Change required', (p) => updateLayerColumn(p, layer.id, lc.columnId, { required: v }))}
+                    >
+                      <span className={styles.srOnly}>{label} required{lc.hidden && !lc.required ? ' (not while hidden)' : ''}</span>
                     </Checkbox>
                   </td>
                   <td>
-                    <Checkbox isSelected={lc.hidden} onChange={(v) => edit(v ? 'Hide column' : 'Show column', (p) => updateLayerColumn(p, layer.id, lc.columnId, { hidden: v }))}>
-                      <span className={styles.srOnly}>{label} hidden</span>
+                    <Checkbox
+                      isSelected={lc.hidden}
+                      isDisabled={lc.required && !lc.hidden}
+                      onChange={(v) => edit(v ? 'Hide column' : 'Show column', (p) => updateLayerColumn(p, layer.id, lc.columnId, { hidden: v }))}
+                    >
+                      <span className={styles.srOnly}>{label} hidden{lc.required && !lc.hidden ? ' (not while required)' : ''}</span>
                     </Checkbox>
                   </td>
                   <td className={styles.rowActions}>
@@ -279,6 +288,7 @@ function LayerCard({ layer, index, confirm }: { layer: Layer; index: number; con
           </tbody>
           </table>
           <p className={styles.groupHelp}>Neighbouring columns with the same group are labelled together above the token table's headings.</p>
+          <p className={styles.groupHelp}>A required column can't be hidden, and a hidden column can't be required: hidden columns are left out of names and the token table, so a word couldn't be added there.</p>
         </>
       ) : (
         <p className={styles.muted}>No columns yet.</p>

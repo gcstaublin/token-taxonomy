@@ -292,10 +292,20 @@ export function removeLayerColumn(p: Project, layerId: string, columnId: string)
   return mapLayerColumns(p, layerId, (cols) => cols.filter((c) => c.columnId !== columnId))
 }
 
+/**
+ * Change a layer column's settings. A column can't be both required and
+ * hidden: hidden columns are left out of the name and the token table, so a
+ * required one would raise flags that can't be fixed there. Turning one on
+ * while the other is on is ignored; turning either off always works, which is
+ * how a project saved with both is fixed.
+ */
 export function updateLayerColumn(p: Project, layerId: string, columnId: string, change: { required?: boolean; hidden?: boolean; group?: string }): Project {
   return mapLayerColumns(p, layerId, (cols) =>
     cols.map((c) => {
       if (c.columnId !== columnId) return c
+      change = { ...change }
+      if (change.hidden && c.required && change.required !== false) delete change.hidden
+      if (change.required && c.hidden && change.hidden !== false) delete change.required
       const next = { ...c, ...change }
       if (!next.group?.trim()) delete next.group
       else next.group = next.group.trim()
