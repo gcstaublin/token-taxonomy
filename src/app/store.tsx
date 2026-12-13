@@ -2,11 +2,15 @@
 // saved to this browser automatically.
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useState, type ReactNode } from 'react'
-import { commit, createHistory, parseProject, redo, redoLabel, undo, undoLabel, type History, type Project } from '../core'
+import { commit, createHistory, redo, redoLabel, undo, undoLabel, type History, type Project } from '../core'
+import { readStoredProject, STORAGE_KEY, type StoredProject } from './storage'
 
-const STORAGE_KEY = 'token-taxonomy:project'
-
-type State = { history: History<Project> | null }
+/**
+ * `closed` is set only by an explicit Close: that is the one time the saved
+ * project is removed from storage. With no project because the saved one
+ * couldn't be read, storage is left alone.
+ */
+type State = { history: History<Project> | null; closed: boolean }
 type Action =
   | { type: 'change'; label: string; fn: (p: Project) => Project }
   | { type: 'load'; project: Project; label: string }
@@ -19,26 +23,15 @@ function reducer(state: State, action: Action): State {
   switch (action.type) {
     case 'load':
       // Opening a file or starting over can be undone like any other change.
-      return { history: h ? commit(h, action.project, action.label) : createHistory(action.project) }
+      return { history: h ? commit(h, action.project, action.label) : createHistory(action.project), closed: false }
     case 'close':
-      return { history: null }
+      return { history: null, closed: true }
     case 'change':
-      return h ? { history: commit(h, action.fn(h.present), action.label) } : state
+      return h ? { ...state, history: commit(h, action.fn(h.present), action.label) } : state
     case 'undo':
-      return h ? { history: undo(h) } : state
+      return h ? { ...state, history: undo(h) } : state
     case 'redo':
-      return h ? { history: redo(h) } : state
-  }
-}
-
-export function loadStoredProject(): Project | null {
-  try {
-    const text = localStorage.getItem(STORAGE_KEY)
-    if (!text) return null
-    const r = parseProject(text)
-    return r.ok ? r.project : null
-  } catch {
-    return null
+      return h ? { ...state, history: redo(h) } : state
   }
 }
 
@@ -53,20 +46,25 @@ type Store = {
   undoLabel?: string
   redoLabel?: string
   saveError?: string
+  /** The project saved in this browser, when it couldn't be opened. It stays saved until another project replaces it. */
+  unreadableStored?: { error: string; text: string }
 }
 
 const StoreContext = createContext<Store | null>(null)
 
 export function StoreProvider({ children }: { children: ReactNode }) {
-  const [state, dispatch] = useReducer(reducer, undefined, () => {
-    const stored = loadStoredProject()
-    return { history: stored ? createHistory(stored) : null }
-  })
+  const [stored] = useState<StoredProject>(() => readStoredProject(() => localStorage))
+  const [state, dispatch] = useReducer(reducer, stored, (s): State => ({
+    history: s.status === 'ok' ? createHistory(s.project) : null,
+    closed: false,
+  }))
   const [saveError, setSaveError] = useState<string | undefined>(undefined)
 
-  // Save shortly after each change.
+  // Save shortly after each change, and forget the saved project only after Close.
   const project = state.history?.present ?? null
+  const closed = state.closed
   useEffect(() => {
+    if (!project && !closed) return
     const t = setTimeout(() => {
       try {
         if (project) localStorage.setItem(STORAGE_KEY, JSON.stringify(project))
@@ -77,7 +75,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       }
     }, 300)
     return () => clearTimeout(t)
-  }, [project])
+  }, [project, closed])
 
   const change = useCallback((label: string, fn: (p: Project) => Project) => dispatch({ type: 'change', label, fn }), [])
   const store = useMemo<Store>(
@@ -91,8 +89,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       undoLabel: state.history ? undoLabel(state.history) : undefined,
       redoLabel: state.history ? redoLabel(state.history) : undefined,
       saveError,
+      unreadableStored: stored.status === 'unreadable' && !project && !closed ? { error: stored.error, text: stored.text } : undefined,
     }),
-    [project, change, state.history, saveError],
+    [project, change, state.history, saveError, stored, closed],
   )
 
   // Cmd/Ctrl+Z and Shift+Cmd/Ctrl+Z (or Ctrl+Y), except while typing in a field,
