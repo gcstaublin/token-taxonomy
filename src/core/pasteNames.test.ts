@@ -26,6 +26,35 @@ describe('reading pasted names', () => {
     expect(parseNameList(text)).toEqual(['color-bg', 'space-small', 'color-fg', 'border-width'])
   })
 
+  it('drops CSS values before splitting on commas', () => {
+    const text = `--font-body: Inter, sans-serif;\n--shadow-sm: 0 1px 2px rgba(0,0,0,.1);\n--ease: cubic-bezier(0.4, 0, 0.2, 1)`
+    expect(parseNameList(text)).toEqual(['font-body', 'shadow-sm', 'ease'])
+  })
+
+  it('drops a value that carries on to the next line', () => {
+    const text = [
+      '--font-body: Inter,',
+      '  "Helvetica Neue",',
+      '  sans-serif;',
+      '--shadow-sm: 0 1px 2px rgba(',
+      '  0, 0, 0, .1',
+      ');',
+      '--color-bg:',
+      '  #fff;',
+      '--color-fg: #000',
+      '--space-sm: 4px',
+    ].join('\n')
+    expect(parseNameList(text)).toEqual(['font-body', 'shadow-sm', 'color-bg', 'color-fg', 'space-sm'])
+  })
+
+  it('reads a :root block, and several declarations on one line', () => {
+    expect(parseNameList(':root {\n  --color-bg: #fff; --color-fg: #000;\n}')).toEqual(['color-bg', 'color-fg'])
+  })
+
+  it('still splits a plain list on commas and semicolons', () => {
+    expect(parseNameList('color-bg, color-fg; space-sm,space-lg')).toEqual(['color-bg', 'color-fg', 'space-sm', 'space-lg'])
+  })
+
   it('splits names on dashes, dots, slashes, underscores and spaces', () => {
     expect(splitName('color.fill/primary_bg idle')).toEqual(['color', 'fill', 'primary', 'bg', 'idle'])
   })
