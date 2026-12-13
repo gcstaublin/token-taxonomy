@@ -21,8 +21,13 @@ import { NAME_SEPARATOR, type Cell, type Layer, type Project, type Token } from 
  *
  * A declaration's value is dropped before anything is split on commas, so
  * font stacks and `rgba()` don't turn into names. A value that carries on to
- * the next line (after a trailing comma or inside brackets) is dropped too.
+ * the next line (after a trailing comma or inside brackets) is dropped too,
+ * up to the next declaration. Comments, including ones over several lines,
+ * are left out.
  */
+/** A line that starts a declaration: `--name:`, `$name:` or `@name:`. */
+const DECLARATION = /^(--|\$|@)[\w-]+\s*:/
+
 export function parseNameList(text: string): string[] {
   const out: string[] = []
   const seen = new Set<string>()
@@ -45,15 +50,35 @@ export function parseNameList(text: string): string[] {
     return !endsStatement && (depth > 0 || v === '' || v.endsWith(','))
   }
 
-  for (const line of text.split(/\r?\n/)) {
-    const parts = line.split(';')
+  // Inside a /* … */ comment, which can span lines.
+  let inComment = false
+  const withoutComments = (line: string) => {
+    let kept = ''
+    let rest = line
+    while (rest) {
+      const at = rest.indexOf(inComment ? '*/' : '/*')
+      if (at < 0) {
+        if (!inComment) kept += rest
+        break
+      }
+      if (!inComment) kept += rest.slice(0, at)
+      rest = rest.slice(at + 2)
+      inComment = !inComment
+    }
+    return kept
+  }
+
+  for (const line of text.split(/\r\n?|\n/)) {
+    const parts = withoutComments(line).split(';')
     parts.forEach((part, i) => {
       const endsStatement = i < parts.length - 1
       const piece = part.trim()
-      if (inValue) {
+      // A value left open (an unclosed bracket, or nothing after the colon) ends where the next declaration starts.
+      if (inValue && !DECLARATION.test(piece)) {
         inValue = valueGoesOn(piece, endsStatement)
         return
       }
+      inValue = false
       depth = 0
       if (!piece || piece.startsWith('//') || piece.startsWith('/*') || piece.startsWith('*')) return
       // A selector line such as `:root {`, and the closing brace.
@@ -63,7 +88,8 @@ export function parseNameList(text: string): string[] {
         add(piece.slice(0, colon))
         inValue = valueGoesOn(piece.slice(colon + 1), endsStatement)
       } else {
-        for (const name of piece.split(',')) add(name)
+        // var(--name, fallback): the fallback is a value, not a name.
+        for (const name of piece.replace(/var\(\s*(--[^,)\s]+)[^)]*\)/g, 'var($1)').split(',')) add(name)
       }
     })
   }

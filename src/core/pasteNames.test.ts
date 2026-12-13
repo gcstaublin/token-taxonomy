@@ -51,6 +51,19 @@ describe('reading pasted names', () => {
     expect(parseNameList(':root {\n  --color-bg: #fff; --color-fg: #000;\n}')).toEqual(['color-bg', 'color-fg'])
   })
 
+  it('ends a value left open at the next declaration', () => {
+    expect(parseNameList('--grid: repeat(\n--color-bg: #fff\n$space-sm:\n@radius-sm: 2px')).toEqual(['grid', 'color-bg', 'space-sm', 'radius-sm'])
+  })
+
+  it('leaves out comments over several lines, and var() fallbacks', () => {
+    const text = '/*\n  Brand colours, from Figma\n*/\n--color-bg: #fff; /* main, light */\nvar(--color-fg, #000), var(--space-sm)'
+    expect(parseNameList(text)).toEqual(['color-bg', 'color-fg', 'space-sm'])
+  })
+
+  it('splits on any kind of line break', () => {
+    expect(parseNameList('color-bg\rcolor-fg\r\nspace-sm')).toEqual(['color-bg', 'color-fg', 'space-sm'])
+  })
+
   it('still splits a plain list on commas and semicolons', () => {
     expect(parseNameList('color-bg, color-fg; space-sm,space-lg')).toEqual(['color-bg', 'color-fg', 'space-sm', 'space-lg'])
   })
