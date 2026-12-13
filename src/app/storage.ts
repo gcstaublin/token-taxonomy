@@ -6,7 +6,7 @@ export const STORAGE_KEY = 'token-taxonomy:project'
 
 export type StoredProject =
   | { status: 'none' }
-  | { status: 'ok'; project: Project }
+  | { status: 'ok'; project: Project; text: string }
   /** Something is saved but this build can't open it: keep it, and say why. */
   | { status: 'unreadable'; error: string; text: string }
 
@@ -23,5 +23,5 @@ export function readStoredProject(getStorage: () => Pick<Storage, 'getItem'>): S
   }
   if (!text) return { status: 'none' }
   const r = parseProject(text)
-  return r.ok ? { status: 'ok', project: r.project } : { status: 'unreadable', error: r.error, text }
+  return r.ok ? { status: 'ok', project: r.project, text } : { status: 'unreadable', error: r.error, text }
 }

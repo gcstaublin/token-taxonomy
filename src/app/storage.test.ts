@@ -12,7 +12,7 @@ describe('readStoredProject', () => {
 
   it('reads a saved project', () => {
     const p = blankProject()
-    expect(readStoredProject(storageWith(JSON.stringify(p)))).toEqual({ status: 'ok', project: p })
+    expect(readStoredProject(storageWith(JSON.stringify(p)))).toEqual({ status: 'ok', project: p, text: JSON.stringify(p) })
   })
 
   it('keeps the text and the reason when the saved project was written by a newer version', () => {

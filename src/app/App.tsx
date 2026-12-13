@@ -140,6 +140,27 @@ function StartScreen() {
   )
 }
 
+/** Shown once another tab has saved, so this tab stops saving rather than overwrite that work. */
+function ChangedElsewhereBanner({ onDownload }: { onDownload: () => void }) {
+  return (
+    <div className={styles.elsewhereBanner} role="alert">
+      <p>
+        <strong>This project was changed in another tab.</strong> This tab has stopped saving, so it won't overwrite that
+        work. Reload to get the latest version; changes made here since then will be lost unless you download this
+        tab's copy first.
+      </p>
+      <div className={styles.elsewhereActions}>
+        <Button size="small" onPress={onDownload}>
+          Download this tab's copy
+        </Button>
+        <Button size="small" variant="primary" onPress={() => location.reload()}>
+          Reload
+        </Button>
+      </div>
+    </div>
+  )
+}
+
 type Screen = 'tokens' | 'taxonomy' | 'export'
 const SCREENS: { id: Screen; label: string }[] = [
   { id: 'tokens', label: 'Tokens' },
@@ -154,7 +175,7 @@ function routeFromHash(): { screen: Screen; params: string } {
 }
 
 function Shell() {
-  const { project, change, load, close, undo, redo, undoLabel, redoLabel, saveError } = useProject()
+  const { project, change, load, close, undo, redo, undoLabel, redoLabel, saveError, changedElsewhere } = useProject()
   const [route, setRoute] = useState(routeFromHash)
   const screen = route.screen
   const [open, openDialog] = useOpenFile()
@@ -173,7 +194,9 @@ function Shell() {
   const startOver = async () => {
     const ok = await confirm({
       title: 'Close this project?',
-      message: 'This clears it from this browser. Save a project file first if you want to keep it.',
+      message: changedElsewhere
+        ? "This tab's copy hasn't been saved since another tab changed the project. Closing leaves that tab's project saved in this browser. Save a project file first if you want to keep this copy."
+        : 'This clears it from this browser. Save a project file first if you want to keep it.',
       confirmLabel: 'Close project',
     })
     if (ok) close()
@@ -215,9 +238,9 @@ function Shell() {
             <RedoIcon />
             Redo
           </Button>
-          <span className={saveError ? styles.saveError : styles.saved} title={saveError}>
-            <span className={`sev ${saveError ? 'sev-block' : 'sev-ok'}`} aria-hidden />
-            {saveError ? 'Not saved in browser' : 'Saved in this browser'}
+          <span className={saveError || changedElsewhere ? styles.saveError : styles.saved} title={saveError}>
+            <span className={`sev ${saveError || changedElsewhere ? 'sev-block' : 'sev-ok'}`} aria-hidden />
+            {changedElsewhere ? 'Not saving: changed in another tab' : saveError ? 'Not saved in browser' : 'Saved in this browser'}
           </span>
           <MenuButton
             label="Project"
@@ -235,6 +258,7 @@ function Shell() {
           </MenuButton>
         </div>
       </header>
+      {changedElsewhere && <ChangedElsewhereBanner onDownload={() => downloadProject(project)} />}
       <main className={styles.main}>
         {screen === 'tokens' && <TokensScreen key={route.params} params={route.params} />}
         {screen === 'taxonomy' && <TaxonomyScreen />}
