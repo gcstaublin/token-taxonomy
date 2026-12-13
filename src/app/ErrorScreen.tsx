@@ -6,7 +6,7 @@ import { Component, useEffect, useMemo, useRef, useState, type ErrorInfo, type R
 import { PROJECT_FILE_EXTENSION, serializeProject } from '../core'
 import { errorDetails, explainError, rememberedProject } from './errorReport'
 import { downloadText, fileNameFor } from './files'
-import { STORAGE_KEY } from './storage'
+import { hasStoredProject, removeStoredProject, STORAGE_KEY } from './storage'
 import styles from './ErrorScreen.module.css'
 
 type State = { error: unknown; componentStack?: string | null } | null
@@ -74,6 +74,20 @@ export function ErrorScreen({ error, componentStack }: { error: unknown; compone
     [error, componentStack, time],
   )
   const [copied, setCopied] = useState<'yes' | 'failed' | null>(null)
+  const [hasSaved] = useState(() => hasStoredProject(() => localStorage))
+  const [downloaded, setDownloaded] = useState(false)
+  const [clearing, setClearing] = useState<'ask' | 'failed' | null>(null)
+  // The button pressed goes away as the step changes, so focus follows: to Cancel,
+  // the safe choice, and back to the first button after Cancel.
+  const [cancelled, setCancelled] = useState(false)
+  const clearButton = useRef<HTMLButtonElement>(null)
+  const cancelButton = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    const target = clearing === 'ask' ? cancelButton : clearing === null && cancelled ? clearButton : null
+    if (!target) return
+    const f = requestAnimationFrame(() => target.current?.focus())
+    return () => cancelAnimationFrame(f)
+  }, [clearing, cancelled])
   // What had focus is gone with the app, so start keyboard and screen reader users
   // here. A frame later, so focus handling in the app being torn down can't undo it.
   const heading = useRef<HTMLHeadingElement>(null)
@@ -81,6 +95,16 @@ export function ErrorScreen({ error, componentStack }: { error: unknown; compone
     const f = requestAnimationFrame(() => heading.current?.focus())
     return () => cancelAnimationFrame(f)
   }, [])
+
+  const download = () => {
+    if (!project) return
+    downloadText(project.fileName, project.text)
+    setDownloaded(true)
+  }
+  const clearAndReload = () => {
+    if (removeStoredProject(() => localStorage)) location.reload()
+    else setClearing('failed')
+  }
 
   const copy = async () => {
     try {
@@ -106,7 +130,7 @@ export function ErrorScreen({ error, componentStack }: { error: unknown; compone
         )}
         <div className={styles.actions}>
           {project && (
-            <button type="button" className={`${styles.button} ${styles.primary}`} onClick={() => downloadText(project.fileName, project.text)}>
+            <button type="button" className={`${styles.button} ${styles.primary}`} onClick={download}>
               Download your project
             </button>
           )}
@@ -120,6 +144,52 @@ export function ErrorScreen({ error, componentStack }: { error: unknown; compone
             {copied === 'yes' ? 'Copied.' : copied === 'failed' ? "Couldn't copy. Select the details below instead." : ''}
           </span>
         </div>
+        {hasSaved && (
+          <div className={styles.escape}>
+            {clearing === null ? (
+              <>
+                <p className={styles.note}>If reloading brings this back, the project saved in this browser may be the cause.</p>
+                <div>
+                  <button type="button" className={styles.button} ref={clearButton} onClick={() => setClearing('ask')}>
+                    Remove the saved project and reload…
+                  </button>
+                </div>
+              </>
+            ) : clearing === 'ask' ? (
+              <>
+                <p className={styles.warning}>
+                  This deletes the project saved in this browser and can't be undone. The app reloads to its start screen.
+                  {!downloaded && project && " You haven't downloaded your project yet."}
+                </p>
+                <div className={styles.actions}>
+                  {project && (
+                    <button type="button" className={styles.button} onClick={download}>
+                      Download your project
+                    </button>
+                  )}
+                  <button type="button" className={`${styles.button} ${styles.danger}`} onClick={clearAndReload}>
+                    Remove and reload
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.button}
+                    ref={cancelButton}
+                    onClick={() => {
+                      setClearing(null)
+                      setCancelled(true)
+                    }}
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </>
+            ) : (
+              <p className={styles.warning} role="alert">
+                Couldn't remove the saved project: this browser is blocking or refusing storage for this site.
+              </p>
+            )}
+          </div>
+        )}
         <details className={styles.more} open={copied === 'failed' || undefined}>
           <summary>Error details</summary>
           <pre className={styles.pre}>{details}</pre>

@@ -41,3 +41,25 @@ export function nextWrite(s: { text: string | null; lastSaved: string | null; cl
   if (s.text === s.lastSaved) return 'same'
   return s.text === null ? 'remove' : 'write'
 }
+
+/**
+ * For the error screen's way out when the saved project itself breaks the app:
+ * take it out of storage. False if storage is blocked or refuses.
+ */
+export function removeStoredProject(getStorage: () => Pick<Storage, 'removeItem'>): boolean {
+  try {
+    getStorage().removeItem(STORAGE_KEY)
+    return true
+  } catch {
+    return false
+  }
+}
+
+/** Whether anything is saved, without reading it as a project. False if storage is blocked. */
+export function hasStoredProject(getStorage: () => Pick<Storage, 'getItem'>): boolean {
+  try {
+    return !!getStorage().getItem(STORAGE_KEY)
+  } catch {
+    return false
+  }
+}
