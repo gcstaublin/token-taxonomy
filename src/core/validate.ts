@@ -121,6 +121,9 @@ export function analyze(project: Project, options: ExportOptions = DEFAULT_EXPOR
     if (layer.columns.every((lc) => lc.hidden || cellText(token.cells[lc.columnId], index) === undefined))
       add('empty-name', token.id, 'Token has no words, so it has no name')
 
+    // Only a project saved or opened from a file can get here; the app refuses a blank layer name.
+    if (layer.includeInName && !layer.name.trim())
+      add('invalid-name', token.id, 'The layer has no name, so names would start with an empty part. Name the layer or stop starting names with it.')
     for (const segment of path) {
       if (segment.startsWith('$') || /[{}.]/.test(segment))
         add('invalid-name', token.id, `"${segment}" can't start with $ or contain {, } or .`)

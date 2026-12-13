@@ -171,6 +171,16 @@ describe('validation', () => {
     expect(codes(p, 'a')).toContain('invalid-name')
   })
 
+  it('blocks a blank layer name that starts token names', () => {
+    // A saved or opened project can hold one, though the app refuses it.
+    const p = makeProject({ tokens: [tok('a', 'semantic', { category: 'color', property: 'fill' })] })
+    p.layers[1]!.name = ' '
+    expect(codes(p, 'a')).not.toContain('invalid-name')
+    p.layers[1]!.includeInName = true
+    expect(codes(p, 'a')).toContain('invalid-name')
+    expect(analyze(p).canExport).toBe(false)
+  })
+
   it('blocks a token named into the placeholder group', () => {
     const p = makeProject({ tokens: [tok('a', 'semantic', { category: 'placeholder', variant: 'color' }, { type: 'color' })] })
     expect(codes(p, 'a')).toContain('reserved-name')

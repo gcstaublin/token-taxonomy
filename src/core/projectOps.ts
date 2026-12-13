@@ -233,7 +233,9 @@ export function moveWord(p: Project, columnId: string, wordId: string, delta: -1
 
 // ---------- layers ----------
 
+/** Add an empty layer. A blank name is refused: it would leave an empty part in token names. */
 export function addLayer(p: Project, name: string, newId: IdMaker = makeId): { project: Project; layerId: string } {
+  if (!name.trim()) return { project: p, layerId: '' }
   const layerId = newId('layer')
   return { project: { ...p, layers: [...p.layers, { id: layerId, name: name.trim(), includeInName: false, columns: [] }] }, layerId }
 }
@@ -241,7 +243,7 @@ export function addLayer(p: Project, name: string, newId: IdMaker = makeId): { p
 /** A new layer starting as a copy of another's columns, placed right after it. */
 export function copyLayer(p: Project, sourceId: string, name: string, newId: IdMaker = makeId): { project: Project; layerId: string } {
   const source = p.layers.find((l) => l.id === sourceId)
-  if (!source) return { project: p, layerId: '' }
+  if (!source || !name.trim()) return { project: p, layerId: '' }
   const layerId = newId('layer')
   const copy: Layer = { ...source, id: layerId, name: name.trim(), columns: source.columns.map((c) => ({ ...c })) }
   const layers = [...p.layers]
@@ -249,7 +251,9 @@ export function copyLayer(p: Project, sourceId: string, name: string, newId: IdM
   return { project: { ...p, layers }, layerId }
 }
 
+/** Rename a layer or change whether its name starts token names. A blank name is ignored. */
 export function updateLayer(p: Project, layerId: string, change: { name?: string; includeInName?: boolean }): Project {
+  if (change.name !== undefined && !change.name.trim()) change = { ...change, name: undefined }
   return {
     ...p,
     layers: p.layers.map((l) =>
