@@ -253,10 +253,27 @@ describe('project file', () => {
     ['a cell that is plain text', withToken({ cells: { category: 'red' } }), 'cell in a token'],
     ['a cell with neither word nor text', withToken({ cells: { category: {} } }), 'cell in a token'],
     ['a cell with a numeric word id', withToken({ cells: { category: { wordId: 3 } } }), 'cell in a token'],
+    ['a cell with a word id and non-text unknown', withToken({ cells: { category: { wordId: 'w', unknown: 5 } } }), 'cell in a token'],
     ['an alias with no token', withToken({ values: { default: { kind: 'alias' } } }), 'alias'],
     ['an unknown type override', withToken({ typeOverride: 'colour' }), 'unknown type'],
     ['a description that is not text', withToken({ description: 5 }), 'not text'],
-    ['a deprecation that is a number', withToken({ deprecated: 1 }), 'token is malformed'],
+    ['an owner that is not text', withToken({ owner: 1 }), 'not text'],
+    ['notes that are not text', withToken({ notes: ['x'] }), 'not text'],
+    ['a deprecation that is a number', withToken({ deprecated: 1 }), 'deprecation'],
+    ['other extensions that are not an object', withToken({ otherExtensions: 'x' }), 'other extensions'],
+    [
+      'column help that is not text',
+      serializeProject({ ...makeProject(), columns: makeProject().columns.map((c, i) => (i ? c : { ...c, help: 1 as never })) }),
+      'column is malformed',
+    ],
+    [
+      'a word description that is not text',
+      serializeProject({
+        ...makeProject(),
+        columns: makeProject().columns.map((c, i) => (i ? c : { ...c, words: c.words.map((w, j) => (j ? w : { ...w, description: 1 as never })) })),
+      }),
+      'word in',
+    ],
     [
       'a type rule condition without a word',
       serializeProject(makeProject({ typeRules: [{ id: 'r', type: 'color', when: [{ columnId: 'category' }] } as never] })),

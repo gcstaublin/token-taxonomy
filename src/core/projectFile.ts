@@ -74,8 +74,9 @@ function checkProject(p: unknown): string | undefined {
     }
     if (t.typeOverride !== undefined && !isTokenType(t.typeOverride)) return 'A token has an unknown type.'
     if (![t.description, t.owner, t.notes].every(isOptStr)) return 'A token description, owner or notes is not text.'
-    if (t.deprecated !== undefined && typeof t.deprecated !== 'boolean' && !isStr(t.deprecated)) return 'A token is malformed.'
-    if (t.otherExtensions !== undefined && !isObj(t.otherExtensions)) return 'A token is malformed.'
+    if (t.deprecated !== undefined && typeof t.deprecated !== 'boolean' && !isStr(t.deprecated))
+      return "A token's deprecation must be true, false or text."
+    if (t.otherExtensions !== undefined && !isObj(t.otherExtensions)) return "A token's other extensions must be an object."
   }
   if (!Object.values(p.lastExportedNames).every(isStr)) return 'The project\'s export history is malformed.'
   return undefined
@@ -84,4 +85,5 @@ function checkProject(p: unknown): string | undefined {
 const isOptStr = (v: unknown) => v === undefined || isStr(v)
 const isTokenType = (v: unknown) => (TOKEN_TYPES as readonly unknown[]).includes(v)
 /** A cell holds a word from its column, or text that isn't one of its words yet. */
-const isCell = (c: unknown) => isObj(c) && (isStr(c.wordId) || isStr(c.unknown))
+// Checked the way the app reads a cell: an `unknown` key makes it unknown text, whatever else it holds.
+const isCell = (c: unknown) => isObj(c) && ('unknown' in c ? isStr(c.unknown) : isStr(c.wordId))
