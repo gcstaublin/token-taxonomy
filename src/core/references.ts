@@ -30,6 +30,11 @@ export function referencedId(ref: string): string | undefined {
   return ref.startsWith(ID_PREFIX) ? ref.slice(ID_PREFIX.length) : undefined
 }
 
+/** The stored reference, without braces, to a token by its ID. */
+export function referenceToId(id: string): string {
+  return ID_PREFIX + id
+}
+
 /** The placeholder type a reference names, such as `placeholder.color`. */
 export function referencedPlaceholder(ref: string): TokenType | undefined {
   const [group, type, ...rest] = ref.split('.')

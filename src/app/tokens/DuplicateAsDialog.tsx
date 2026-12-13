@@ -137,7 +137,7 @@ export function DuplicateAsDialog(props: {
           </Radio>
           <Radio value="keep" className={styles.radio}>
             <span className={styles.dot} aria-hidden />
-            Copy them, pointing aliases at the new word's tokens where they exist
+            Copy them, pointing aliases and references at the new word's tokens where they exist
           </Radio>
         </RadioGroup>
 
@@ -149,7 +149,12 @@ export function DuplicateAsDialog(props: {
               <p className={styles.previewHead}>
                 {count} new token{count === 1 ? '' : 's'}
                 {clashes > 0 && <span className={styles.clashText}> · {clashes} already taken, which blocks export until renamed</span>}
-                {values === 'keep' && preview.repointed > 0 && <span> · {preview.repointed} alias{preview.repointed === 1 ? '' : 'es'} follow the new word</span>}
+                {values === 'keep' && preview.repointed > 0 && (
+                  <span>
+                    {' '}
+                    · {preview.repointed === 1 ? '1 alias or reference follows' : `${preview.repointed} aliases or references follow`} the new word
+                  </span>
+                )}
               </p>
               <ul className={styles.names}>
                 {preview.names.slice(0, PREVIEW_LIMIT).map((n) => (
