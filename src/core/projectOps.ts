@@ -1,6 +1,7 @@
 // Pure operations on a project. Each returns a new project and leaves the
 // old one untouched, which is what makes undo a simple list of snapshots.
 
+import { referencedId, referenceToId, rewriteReferences } from './references'
 import { DEFAULT_MODE, type Cell, type Layer, type LayerColumn, type Project, type Token, type TokenValue, type TypeRule } from './types'
 
 export type IdMaker = (prefix: string) => string
@@ -404,16 +405,19 @@ export function duplicateTokensAs(
     }
   }
 
-  // Point copied aliases at the token for the new word, matched by the words in
-  // every column: alias blue-100 from a blue token becomes red-100 in the red copy.
+  // Point what the copies refer to at the token for the new word, matched by the
+  // words in every column: alias blue-100 from a blue token becomes red-100 in
+  // the red copy, and so does a {blue-100} reference inside a literal value.
   let repointed = 0
   if (as.values === 'keep') {
     const all = [...p.tokens, ...copies]
+    const byId = new Map(all.map((t) => [t.id, t]))
+    // Only the column being changed swaps its word: blue elsewhere in the name stays blue.
     const key = (t: Token, swap?: { from: string; to: string }) =>
       t.layerId + '\u0000' + Object.entries(t.cells)
         .map(([columnId, c]) => {
           const text = cellWordText(p, columnId, c)
-          return `${columnId}=${swap && text === swap.from ? swap.to : text}`
+          return `${columnId}=${swap && columnId === as.columnId && text === swap.from ? swap.to : text}`
         })
         .sort()
         .join('\u0000')
@@ -423,13 +427,31 @@ export function duplicateTokensAs(
       const source = sources[i % sources.length]!
       const value = copy.values[DEFAULT_MODE]
       const from = cellWordText(p, as.columnId, source.cells[as.columnId])
-      if (value?.kind !== 'alias' || from === undefined) return
-      const target = all.find((t) => t.id === value.tokenId)
-      if (!target) return
-      const match = byKey.get(key(target, { from, to: words[Math.floor(i / sources.length)]! }))
-      if (match && match !== target.id) {
+      if (!value || from === undefined) return
+      const swap = { from, to: words[Math.floor(i / sources.length)]! }
+      /** The token for the new word in place of this one, if there is a different one. */
+      const follow = (tokenId: string) => {
+        const target = byId.get(tokenId)
+        const match = target && byKey.get(key(target, swap))
+        return match && match !== tokenId ? match : undefined
+      }
+      if (value.kind === 'alias') {
+        const match = follow(value.tokenId)
+        if (!match) return
         copy.values = { ...copy.values, [DEFAULT_MODE]: { ...value, tokenId: match } }
         repointed++
+      } else if (value.kind === 'literal') {
+        let moved = 0
+        const next = rewriteReferences(value.value, (ref) => {
+          const id = referencedId(ref)
+          const match = id === undefined ? undefined : follow(id)
+          if (!match) return ref
+          moved++
+          return referenceToId(match)
+        })
+        if (!moved) return
+        copy.values = { ...copy.values, [DEFAULT_MODE]: { ...value, value: next } }
+        repointed += moved
       }
     })
   }

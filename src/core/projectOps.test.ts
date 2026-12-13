@@ -181,6 +181,42 @@ describe('tokens', () => {
       expect(r.repointed).toBe(1)
     })
 
+    it('swaps the word only in the column being changed when matching an alias target', () => {
+      // Targets with blue in two columns: the ramp, and the step column standing in for a theme.
+      const targets = [
+        tok('blueBlue', 'base', { category: 'color', ramp: 'blue', step: 'blue' }),
+        tok('redBlue', 'base', { category: 'color', ramp: 'red', step: 'blue' }),
+        tok('redRed', 'base', { category: 'color', ramp: 'red', step: 'red' }),
+      ]
+      const source = tok('s', 'base', { category: 'color', ramp: 'blue', step: '300' }, { value: { kind: 'alias', tokenId: 'blueBlue' } })
+      const p = project()
+      const q = { ...p, tokens: [...p.tokens, ...targets, source] }
+      const r = duplicateTokensAs(q, ['s'], { columnId: 'ramp', words: ['red'], values: 'keep' }, ids())
+      const copy = r.project.tokens.find((t) => t.id === r.tokenIds[0])!
+      expect(copy.values.default).toEqual({ kind: 'alias', tokenId: 'redBlue' })
+      expect(r.repointed).toBe(1)
+    })
+
+    it('points references inside literal values at the matching token for the new word', () => {
+      const p = project()
+      const withRed = duplicateTokensAs(p, ['blue100'], { columnId: 'ramp', words: ['red'], values: 'keep' }, (x) => `${x}-red`).project
+      const red100 = withRed.tokens.find((t) => tokenName(withRed, t) === 'color-red-100')!.id
+      // A border whose colour refers to blue-100, and another reference to blue-200, which has no red token.
+      const border = tok(
+        'b',
+        'base',
+        { category: 'color', ramp: 'blue', step: '300' },
+        { value: { kind: 'literal', value: { color: '{@blue100}', width: '{@blue200}', style: 'solid' } } },
+      )
+      const q = { ...withRed, tokens: [...withRed.tokens, border] }
+      const r = duplicateTokensAs(q, ['b'], { columnId: 'ramp', words: ['red'], values: 'keep' }, ids())
+      const copy = r.project.tokens.find((t) => t.id === r.tokenIds[0])!
+      expect(copy.values.default).toEqual({ kind: 'literal', value: { color: `{@${red100}}`, width: '{@blue200}', style: 'solid' } })
+      expect(r.repointed).toBe(1)
+      // The source keeps its own references.
+      expect(r.project.tokens.find((t) => t.id === 'b')!.values).toEqual(border.values)
+    })
+
     it('does nothing without rows or words', () => {
       const p = project()
       expect(duplicateTokensAs(p, [], { columnId: 'ramp', words: ['red'], values: 'keep' }).project).toBe(p)
