@@ -36,8 +36,11 @@ export function reducer(state: State, action: Action): State {
       if (state.changedElsewhere) return { history: null, closed: false, changedElsewhere: false }
       return { history: null, closed: true, changedElsewhere: false }
     case 'changedElsewhere':
-      // With no project open there's no work here to protect.
-      return h && !state.changedElsewhere ? { ...state, changedElsewhere: true } : state
+      // With no project open there's no work here to protect. A Close here is
+      // done with too: what's saved now is another tab's, and a later save from
+      // this tab (say, when it's hidden) must not remove it.
+      if (!h) return state.closed ? { ...state, closed: false } : state
+      return state.changedElsewhere ? state : { ...state, changedElsewhere: true }
     case 'change':
       return h ? { ...state, history: commit(h, action.fn(h.present), action.label) } : state
     case 'undo':

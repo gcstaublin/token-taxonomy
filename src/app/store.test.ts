@@ -29,4 +29,9 @@ describe('another tab saving', () => {
   it('leaves an ordinary Close removing the saved project', () => {
     expect(reducer(open, { type: 'close' })).toEqual({ history: null, closed: true, changedElsewhere: false })
   })
+
+  it('ends a Close done here, so this tab never removes what the other tab saved', () => {
+    const closedHere = reducer(open, { type: 'close' })
+    expect(reducer(closedHere, { type: 'changedElsewhere' })).toEqual(none)
+  })
 })
