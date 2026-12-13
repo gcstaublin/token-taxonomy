@@ -56,6 +56,7 @@ import { formatValue, parseValueText } from './valueText'
 import { NameBar } from './NameBar'
 import { CloseIcon, CopyIcon, GripIcon, MoreIcon, PasteIcon, PlusIcon } from '../ui/icons'
 import { DuplicateAsDialog } from './DuplicateAsDialog'
+import { keepShown, toggleRows } from './selection'
 import { PastePanel } from './PastePanel'
 import styles from './TokensScreen.module.css'
 
@@ -113,9 +114,14 @@ export function TokensScreen({ params = '' }: { params?: string }) {
   }
   const layerTokens = project.tokens.filter((t) => t.layerId === layer.id)
   const rows = layerTokens.filter(matches)
-  // Selection covers the rows on show: switching layers or filtering drops the rest.
+  // Selection covers the rows on show: switching layers, filtering, or an edit
+  // that takes a row out of the filter drops the rest, so a hidden row can't be
+  // deleted or duplicated later by surprise.
   const selection = rows.filter((t) => checked.has(t.id)).map((t) => t.id)
   useEffect(() => setChecked(new Set()), [layer.id])
+  // Keyed on the ids as one string, so the effect runs only when the rows on show change.
+  const shownKey = JSON.stringify(rows.map((t) => t.id))
+  useEffect(() => setChecked((c) => keepShown(c, new Set(JSON.parse(shownKey) as string[]))), [shownKey])
 
   const blocking = new Set(analysis.issues.filter((i) => i.severity === 'block').map((i) => i.tokenId)).size
   const flagged = new Set(analysis.issues.filter((i) => i.severity === 'flag' && i.code !== 'placeholder').map((i) => i.tokenId)).size
@@ -335,12 +341,11 @@ function TokenTable(props: {
   const anchor = useRef<string>(undefined)
   const shift = useRef(false)
   const check = (id: string, on: boolean) => {
-    const next = new Set(props.checked)
-    const from = anchor.current ? rowIds.indexOf(anchor.current) : -1
-    const to = rowIds.indexOf(id)
-    const range = shift.current && from >= 0 ? rowIds.slice(Math.min(from, to), Math.max(from, to) + 1) : [id]
-    for (const r of range) on ? next.add(r) : next.delete(r)
+    const next = toggleRows(props.checked, rowIds, anchor.current, id, on, shift.current)
     anchor.current = id
+    // Shift counts for this press only. A later toggle with no pointer or key
+    // event, such as a screen reader's virtual click, mustn't reuse it.
+    shift.current = false
     props.onCheck(next)
   }
   const onSelectionKeys = (e: KeyboardEvent<HTMLElement>) => {
@@ -458,6 +463,11 @@ function TokenTable(props: {
                     className={styles.selectCell}
                     onPointerDownCapture={(e) => (shift.current = e.shiftKey)}
                     onKeyDownCapture={(e) => (shift.current = e.shiftKey)}
+                    // A virtual click (VoiceOver) comes with neither event above. A real
+                    // click arrives after the toggle, so it mustn't undo check()'s reset.
+                    onClickCapture={(e) => {
+                      if (e.detail === 0) shift.current = e.shiftKey
+                    }}
                   >
                     <AriaButton slot="drag" className={styles.drag} aria-label="Drag to reorder">
                       <GripIcon />
