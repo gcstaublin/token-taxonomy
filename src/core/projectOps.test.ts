@@ -106,6 +106,28 @@ describe('columns and layers', () => {
     expect(names(addLayerColumn(removed, 'semantic', 'state'))).toEqual(['color-primary-hover'])
   })
 
+  it('never makes a layer column both required and hidden', () => {
+    const p = makeProject() // In the semantic layer, category is required and state isn't.
+    const col = (q: typeof p, id: string) => q.layers[1]!.columns.find((c) => c.columnId === id)!
+    expect(col(updateLayerColumn(p, 'semantic', 'category', { hidden: true }), 'category')).toMatchObject({ required: true, hidden: false })
+    const hidden = updateLayerColumn(p, 'semantic', 'state', { hidden: true })
+    expect(col(updateLayerColumn(hidden, 'semantic', 'state', { required: true }), 'state')).toMatchObject({ required: false, hidden: true })
+    // Asking for both at once keeps Required.
+    expect(col(updateLayerColumn(p, 'semantic', 'state', { required: true, hidden: true }), 'state')).toMatchObject({ required: true, hidden: false })
+    // Swapping one for the other in one change is fine.
+    expect(col(updateLayerColumn(p, 'semantic', 'category', { required: false, hidden: true }), 'category')).toMatchObject({ required: false, hidden: true })
+  })
+
+  it('lets a column saved as both required and hidden be fixed from either side', () => {
+    const p = makeProject()
+    Object.assign(p.layers[1]!.columns.find((c) => c.columnId === 'category')!, { required: true, hidden: true })
+    const col = (q: typeof p) => q.layers[1]!.columns.find((c) => c.columnId === 'category')!
+    expect(col(updateLayerColumn(p, 'semantic', 'category', { hidden: false }))).toMatchObject({ required: true, hidden: false })
+    expect(col(updateLayerColumn(p, 'semantic', 'category', { required: false }))).toMatchObject({ required: false, hidden: true })
+    // Changing something else leaves both as they are.
+    expect(col(updateLayerColumn(p, 'semantic', 'category', { group: 'g' }))).toMatchObject({ required: true, hidden: true, group: 'g' })
+  })
+
   it('copies a layer right after its source', () => {
     const p = makeProject()
     const { project, layerId } = copyLayer(p, 'semantic', 'brand', ids())

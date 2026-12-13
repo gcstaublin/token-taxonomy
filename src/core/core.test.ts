@@ -147,6 +147,14 @@ describe('validation', () => {
     expect(analyze(p).canExport).toBe(true)
   })
 
+  it('says where to fix a required column that is also hidden', () => {
+    const p = makeProject({ tokens: [tok('a', 'semantic', { property: 'fill' }, { type: 'color' })] })
+    p.layers[1]!.columns.find((c) => c.columnId === 'category')!.hidden = true
+    expect(analyze(p).issues.find((i) => i.code === 'required-empty')?.message).toBe(
+      'category is required but hidden. Show it or stop requiring it on the Taxonomy screen.',
+    )
+  })
+
   it('blocks a row with no type', () => {
     const p = makeProject({ tokens: [tok('a', 'semantic', { property: 'fill' })] })
     expect(codes(p, 'a')).toContain('no-type')
