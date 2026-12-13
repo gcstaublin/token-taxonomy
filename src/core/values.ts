@@ -4,10 +4,19 @@
 
 import type { TokenType } from './types'
 
+/** A reference found inside a composite value. */
+export type ValueReference = {
+  /** The reference without braces, such as `@id` or `placeholder.color`. */
+  ref: string
+  /** Where in the value it sits, such as `color` or `[0].offsetX`. */
+  at: string
+  /** The token type the sub-value needs; undefined where none applies (a gradient stop). */
+  type: TokenType | undefined
+}
+
 export type ValueCheck = {
   errors: string[]
-  /** Reference strings found inside composite values, without braces. */
-  references: string[]
+  references: ValueReference[]
 }
 
 const COLOR_SPACES = new Set([
@@ -37,14 +46,17 @@ const isObject = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v)
 const isNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
 
-type Ctx = { errors: string[]; references: string[]; allowRefs: boolean }
+type Ctx = { errors: string[]; references: ValueReference[]; allowRefs: boolean }
 
-/** Sub-values of composites may be references; top-level literals may not. */
-function ref(ctx: Ctx, value: unknown): boolean {
+/**
+ * Sub-values of composites may be references; top-level literals may not.
+ * `type` is the token type a reference here must point to.
+ */
+function ref(ctx: Ctx, value: unknown, at: string, type: TokenType | undefined): boolean {
   if (!ctx.allowRefs) return false
   const r = parseReference(value)
   if (r === undefined) return false
-  ctx.references.push(r)
+  ctx.references.push({ ref: r, at, type })
   return true
 }
 
@@ -53,7 +65,7 @@ function fail(ctx: Ctx, at: string, message: string) {
 }
 
 function checkColor(ctx: Ctx, v: unknown, at: string) {
-  if (ref(ctx, v)) return
+  if (ref(ctx, v, at, 'color')) return
   if (!isObject(v)) return fail(ctx, at, 'color must be an object with colorSpace and components')
   if (typeof v.colorSpace !== 'string' || !COLOR_SPACES.has(v.colorSpace))
     fail(ctx, at, `unknown colorSpace ${JSON.stringify(v.colorSpace)}`)
@@ -69,8 +81,8 @@ function checkColor(ctx: Ctx, v: unknown, at: string) {
     fail(ctx, at, 'hex must be a 6-digit hex string such as #ff00ff')
 }
 
-function checkUnitValue(ctx: Ctx, v: unknown, at: string, units: string[], kind: string) {
-  if (ref(ctx, v)) return
+function checkUnitValue(ctx: Ctx, v: unknown, at: string, units: string[], kind: 'dimension' | 'duration') {
+  if (ref(ctx, v, at, kind)) return
   if (!isObject(v) || !isNumber(v.value) || typeof v.unit !== 'string')
     return fail(ctx, at, `${kind} must be { value: number, unit: ${units.map((u) => `"${u}"`).join(' | ')} }`)
   if (!units.includes(v.unit)) fail(ctx, at, `${kind} unit must be ${units.join(' or ')}, not "${v.unit}"`)
@@ -80,21 +92,26 @@ const checkDimension = (ctx: Ctx, v: unknown, at: string) => checkUnitValue(ctx,
 const checkDuration = (ctx: Ctx, v: unknown, at: string) => checkUnitValue(ctx, v, at, ['ms', 's'], 'duration')
 
 function checkFontFamily(ctx: Ctx, v: unknown, at: string) {
-  if (ref(ctx, v)) return
+  if (ref(ctx, v, at, 'fontFamily')) return
   if (typeof v === 'string' && v.trim()) return
-  if (Array.isArray(v) && v.length > 0 && v.every((f) => typeof f === 'string' && f.trim())) return
+  if (Array.isArray(v) && v.length > 0 && v.every((f) => typeof f === 'string' && f.trim())) {
+    // Export would rewrite a reference in the list, but nothing could check it.
+    if (v.some((f) => parseReference(f) !== undefined))
+      fail(ctx, at, "a font list can't contain references; refer to a fontFamily token for the whole value")
+    return
+  }
   fail(ctx, at, 'fontFamily must be a name or a non-empty list of names')
 }
 
 function checkFontWeight(ctx: Ctx, v: unknown, at: string) {
-  if (ref(ctx, v)) return
+  if (ref(ctx, v, at, 'fontWeight')) return
   if (isNumber(v) && v >= 1 && v <= 1000) return
   if (typeof v === 'string' && FONT_WEIGHT_KEYWORDS.has(v)) return
   fail(ctx, at, 'fontWeight must be a number from 1 to 1000 or a weight keyword')
 }
 
 function checkCubicBezier(ctx: Ctx, v: unknown, at: string) {
-  if (ref(ctx, v)) return
+  if (ref(ctx, v, at, 'cubicBezier')) return
   if (Array.isArray(v) && v.length === 4 && v.every(isNumber)) {
     if ((v[0] as number) < 0 || (v[0] as number) > 1 || (v[2] as number) < 0 || (v[2] as number) > 1)
       fail(ctx, at, 'cubicBezier x values (1st and 3rd) must be from 0 to 1')
@@ -104,12 +121,12 @@ function checkCubicBezier(ctx: Ctx, v: unknown, at: string) {
 }
 
 function checkNumber(ctx: Ctx, v: unknown, at: string) {
-  if (ref(ctx, v)) return
+  if (ref(ctx, v, at, 'number')) return
   if (!isNumber(v)) fail(ctx, at, 'number must be a number')
 }
 
 function checkStrokeStyle(ctx: Ctx, v: unknown, at: string) {
-  if (ref(ctx, v)) return
+  if (ref(ctx, v, at, 'strokeStyle')) return
   if (typeof v === 'string') {
     if (!STROKE_KEYWORDS.has(v)) fail(ctx, at, `unknown strokeStyle "${v}"`)
     return
@@ -140,12 +157,12 @@ function checkFields(
 }
 
 function checkBorder(ctx: Ctx, v: unknown, at: string) {
-  if (ref(ctx, v)) return
+  if (ref(ctx, v, at, 'border')) return
   checkFields(ctx, v, at, 'border', { color: checkColor, width: checkDimension, style: checkStrokeStyle })
 }
 
 function checkTransition(ctx: Ctx, v: unknown, at: string) {
-  if (ref(ctx, v)) return
+  if (ref(ctx, v, at, 'transition')) return
   checkFields(ctx, v, at, 'transition', {
     duration: checkDuration,
     delay: checkDuration,
@@ -158,7 +175,7 @@ function checkBoolean(ctx: Ctx, v: unknown, at: string) {
 }
 
 function checkShadowLayer(ctx: Ctx, v: unknown, at: string) {
-  if (ref(ctx, v)) return
+  if (ref(ctx, v, at, 'shadow')) return
   checkFields(
     ctx, v, at, 'shadow',
     { color: checkColor, offsetX: checkDimension, offsetY: checkDimension, blur: checkDimension, spread: checkDimension },
@@ -167,7 +184,7 @@ function checkShadowLayer(ctx: Ctx, v: unknown, at: string) {
 }
 
 function checkShadow(ctx: Ctx, v: unknown, at: string) {
-  if (ref(ctx, v)) return
+  if (ref(ctx, v, at, 'shadow')) return
   if (Array.isArray(v)) {
     if (v.length === 0) return fail(ctx, at, 'shadow list must not be empty')
     v.forEach((layer, i) => checkShadowLayer(ctx, layer, `${at}[${i}]`))
@@ -177,16 +194,17 @@ function checkShadow(ctx: Ctx, v: unknown, at: string) {
 }
 
 function checkGradient(ctx: Ctx, v: unknown, at: string) {
-  if (ref(ctx, v)) return
+  if (ref(ctx, v, at, 'gradient')) return
   if (!Array.isArray(v) || v.length === 0) return fail(ctx, at, 'gradient must be a non-empty list of stops')
   v.forEach((stop, i) => {
-    if (ref(ctx, stop)) return
+    // A stop has no token type of its own, so a reference to one can't be type-checked.
+    if (ref(ctx, stop, `${at}[${i}]`, undefined)) return
     checkFields(ctx, stop, `${at}[${i}]`, 'gradient stop', { color: checkColor, position: checkNumber })
   })
 }
 
 function checkTypography(ctx: Ctx, v: unknown, at: string) {
-  if (ref(ctx, v)) return
+  if (ref(ctx, v, at, 'typography')) return
   checkFields(ctx, v, at, 'typography', {
     fontFamily: checkFontFamily,
     fontSize: checkDimension,

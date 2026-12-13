@@ -122,7 +122,21 @@ describe('value checks', () => {
   })
 
   it('collects references inside composites', () => {
-    expect(checkValue('border', { color: '{a.b}', width: '{c}', style: 'solid' }).references).toEqual(['a.b', 'c'])
+    expect(checkValue('border', { color: '{a.b}', width: '{c}', style: 'solid' }).references).toEqual([
+      { ref: 'a.b', at: 'color', type: 'color' },
+      { ref: 'c', at: 'width', type: 'dimension' },
+    ])
+  })
+
+  it('records the type each reference needs, deep inside a composite', () => {
+    const shadow = [{ color: '{a}', offsetX: '{b}', offsetY: px(0), blur: px(0), spread: px(0) }, '{c}']
+    expect(checkValue('shadow', shadow).references).toEqual([
+      { ref: 'a', at: '[0].color', type: 'color' },
+      { ref: 'b', at: '[0].offsetX', type: 'dimension' },
+      { ref: 'c', at: '[1]', type: 'shadow' },
+    ])
+    const border = { color: srgb(0, 0, 0), width: px(1), style: { dashArray: ['{d}'], lineCap: 'round' } }
+    expect(checkValue('border', border).references).toEqual([{ ref: 'd', at: 'style.dashArray[0]', type: 'dimension' }])
   })
 })
 
@@ -220,6 +234,106 @@ describe('validation', () => {
       'A reference points to a token that no longer exists',
     ])
     expect(codes(p, 'b')).toContain('reference-missing')
+  })
+
+  it('blocks a reference inside a composite that points at a token of the wrong type', () => {
+    const p = makeProject({
+      tokens: [
+        tok('size', 'semantic', { category: 'space', variant: 'small' }, { value: { kind: 'literal', value: px(4) } }),
+        tok('red', 'base', { category: 'color', ramp: 'orange', step: '100' }, { value: { kind: 'literal', value: srgb(1, 0, 0) } }),
+        tok('a', 'semantic', { category: 'border', variant: 'primary' }, {
+          value: { kind: 'literal', value: { color: '{@size}', width: '{@size}', style: 'solid' } },
+        }),
+        tok('b', 'semantic', { category: 'border', variant: 'secondary' }, {
+          value: { kind: 'literal', value: { color: '{@red}', width: '{placeholder.color}', style: 'solid' } },
+        }),
+      ],
+    })
+    const issues = analyze(p).issues.filter((i) => i.code === 'alias-type-mismatch')
+    expect(issues.map((i) => [i.tokenId, i.message])).toEqual([
+      ['a', 'color needs a color, but space-small is a dimension token'],
+      ['b', 'width needs a dimension, but {placeholder.color} is a color placeholder'],
+    ])
+    expect(issues[0]!.relatedTokenIds).toEqual(['size'])
+    expect(analyze(p).canExport).toBe(false)
+  })
+
+  it('blocks loops through references inside composites', () => {
+    const p = makeProject({
+      tokens: [
+        // a → b → c → a, through shadow references and an alias.
+        tok('a', 'semantic', { category: 'border', variant: 'primary' }, {
+          type: 'shadow',
+          value: { kind: 'literal', value: ['{@b}'] },
+        }),
+        tok('b', 'semantic', { category: 'border', variant: 'secondary' }, {
+          type: 'shadow',
+          value: { kind: 'literal', value: ['{@c}'] },
+        }),
+        tok('c', 'semantic', { category: 'border', state: 'idle' }, { type: 'shadow', value: { kind: 'alias', tokenId: 'a' } }),
+        // Leads into the loop but isn't part of it.
+        tok('d', 'semantic', { category: 'border', state: 'hover' }, { type: 'shadow', value: { kind: 'literal', value: ['{@a}'] } }),
+      ],
+    })
+    const loops = analyze(p).issues.filter((i) => i.code === 'alias-circular')
+    expect(loops.map((i) => i.tokenId).sort()).toEqual(['a', 'b', 'c'])
+    expect(loops[0]!.message).toBe('References loop back to this token')
+    expect(codes(p, 'd')).not.toContain('alias-circular')
+  })
+
+  it('names list positions in words in a type mismatch', () => {
+    const p = makeProject({
+      tokens: [
+        tok('red', 'base', { category: 'color', ramp: 'orange', step: '100' }, { value: { kind: 'literal', value: srgb(1, 0, 0) } }),
+        tok('a', 'semantic', { category: 'border' }, {
+          type: 'shadow',
+          value: { kind: 'literal', value: [{ color: srgb(0, 0, 0), offsetX: '{@red}', offsetY: px(0), blur: px(0), spread: px(0) }, '{@red}'] },
+        }),
+      ],
+    })
+    expect(analyze(p).issues.filter((i) => i.code === 'alias-type-mismatch').map((i) => i.message)).toEqual([
+      'layer 1 offsetX needs a dimension, but color-orange-100 is a color token',
+      'layer 2 needs a shadow, but color-orange-100 is a color token',
+    ])
+  })
+
+  it('blocks a reference inside a font list, which nothing could check', () => {
+    const typography = { fontFamily: ['{@gone}', 'sans-serif'], fontSize: px(16), fontWeight: 400, letterSpacing: px(0), lineHeight: 1.5 }
+    const p = makeProject({
+      tokens: [
+        tok('a', 'semantic', { category: 'space' }, { type: 'typography', value: { kind: 'literal', value: typography } }),
+        tok('b', 'semantic', { category: 'color' }, { type: 'fontFamily', value: { kind: 'literal', value: ['{@a}'] } }),
+      ],
+    })
+    expect(codes(p, 'a')).toContain('invalid-value')
+    expect(codes(p, 'b')).toContain('invalid-value')
+    expect(analyze(p).canExport).toBe(false)
+  })
+
+  it('finds a loop at the end of a very long alias chain without overflowing', () => {
+    // t0 → t1 → … → t49999 → t49998: a long chain into a loop of two.
+    const n = 50_000
+    const tokens = Array.from({ length: n }, (_, i) =>
+      tok(`t${i}`, 'semantic', { category: 'color', variant: `v${i}` }, {
+        value: { kind: 'alias', tokenId: i === n - 1 ? `t${n - 2}` : `t${i + 1}` },
+      }),
+    )
+    const loops = analyze(makeProject({ tokens })).issues.filter((i) => i.code === 'alias-circular')
+    expect(loops.map((i) => i.tokenId).sort()).toEqual([`t${n - 2}`, `t${n - 1}`])
+  })
+
+  it('reports a composite that refers to itself once, not as a loop too', () => {
+    const p = makeProject({
+      tokens: [tok('a', 'semantic', { category: 'border' }, { type: 'shadow', value: { kind: 'literal', value: ['{@a}'] } })],
+    })
+    expect(codes(p, 'a')).toEqual(['reference-missing'])
+  })
+
+  it('still blocks an alias that points at itself', () => {
+    const p = makeProject({
+      tokens: [tok('a', 'semantic', { category: 'color' }, { value: { kind: 'alias', tokenId: 'a' } })],
+    })
+    expect(codes(p, 'a')).toContain('alias-circular')
   })
 
   it('blocks a token that is also a group in nested JSON, but not in flat', () => {

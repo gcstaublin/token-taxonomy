@@ -1,7 +1,7 @@
 import { cellText, indexProject, tokenPath, type ProjectIndex } from './naming'
 import { resolveType, type TypeResolution } from './typeRules'
 import { checkValue } from './values'
-import { referencedId, referencedPlaceholder } from './references'
+import { referencedId, referencedIds, referencedPlaceholder } from './references'
 import {
   DEFAULT_EXPORT_OPTIONS,
   DEFAULT_MODE,
@@ -12,6 +12,7 @@ import {
   type Project,
   type Token,
   type TokenId,
+  type TokenType,
   TOKEN_TYPES,
 } from './types'
 
@@ -149,16 +150,26 @@ export function analyze(project: Project, options: ExportOptions = DEFAULT_EXPOR
     } else if (value.kind === 'literal' && type.type) {
       const check = checkValue(type.type, value.value)
       for (const e of check.errors) add('invalid-value', token.id, e)
-      for (const r of check.references) {
+      for (const { ref: r, at: where, type: needs } of check.references) {
+        const at = describePart(where, type.type)
         const id = referencedId(r)
+        const target = id === undefined ? undefined : tokens.get(id)
+        const placeholder = referencedPlaceholder(r)
         if (id === token.id) add('reference-missing', token.id, "A value can't refer to its own token")
-        else if (id !== undefined && !tokens.has(id)) add('reference-missing', token.id, 'A reference points to a token that no longer exists')
-        else if (id === undefined && !referencedPlaceholder(r)) add('reference-missing', token.id, `{${r}} doesn't match any token name`)
+        else if (id !== undefined && !target) add('reference-missing', token.id, 'A reference points to a token that no longer exists')
+        else if (id === undefined && !placeholder) add('reference-missing', token.id, `{${r}} doesn't match any token name`)
+        else if (target && needs && target.type.type && target.type.type !== needs)
+          add('alias-type-mismatch', token.id, `${at} needs a ${needs}, but ${target.name} is a ${target.type.type} token`, {
+            relatedTokenIds: [target.token.id],
+          })
+        else if (placeholder && needs && placeholder !== needs)
+          add('alias-type-mismatch', token.id, `${at} needs a ${needs}, but {${r}} is a ${placeholder} placeholder`)
       }
     } else if (value.kind === 'alias') {
       checkAlias(token, tokens, type, add)
     }
   }
+  checkLoops(tokens, add)
 
   // Pass 3: checks across rows.
   checkNames(tokens, add)
@@ -173,6 +184,19 @@ export function analyze(project: Project, options: ExportOptions = DEFAULT_EXPOR
 }
 
 type Add = (code: IssueCode, tokenId: TokenId, message: string, extra?: Partial<Issue>) => void
+
+/**
+ * A part of a composite value in words: `[0].color` in a shadow is "layer 1
+ * color", `[2]` in a gradient is "stop 3", `style.dashArray[0]` is
+ * "style dashArray 1".
+ */
+function describePart(at: string, type: TokenType): string {
+  const first = type === 'gradient' ? 'stop' : 'layer'
+  return at
+    .replace(/^\[(\d+)\]/, (_, n: string) => `${first} ${Number(n) + 1}`)
+    .replace(/\[(\d+)\]/g, (_, n: string) => ` ${Number(n) + 1}`)
+    .replace(/\./g, ' ')
+}
 
 function checkCells(
   token: Token,
@@ -202,19 +226,82 @@ function checkAlias(token: Token, tokens: Map<TokenId, TokenAnalysis>, type: Typ
     add('alias-type-mismatch', token.id, `A ${type.type} token can't point to a ${target.type.type} token (${target.name})`, {
       relatedTokenIds: [target.token.id],
     })
+}
 
-  // Follow the chain to find a cycle that includes this token.
-  const seen = new Set<TokenId>([token.id])
-  let current: TokenAnalysis | undefined = target
-  while (current) {
-    if (seen.has(current.token.id)) {
-      if (current.token.id === token.id)
-        add('alias-circular', token.id, 'Alias chain loops back to this token', { relatedTokenIds: [...seen] })
-      return
+/** The tokens a token's value depends on: its alias target, or the tokens its composite value refers to. */
+function dependencies(token: Token, tokens: Map<TokenId, TokenAnalysis>): TokenId[] {
+  const value = token.values[DEFAULT_MODE]
+  if (value?.kind === 'alias') return tokens.has(value.tokenId) ? [value.tokenId] : []
+  if (value?.kind !== 'literal') return []
+  // A composite that refers to itself is already reported as reference-missing.
+  return referencedIds(value.value).filter((id) => id !== token.id && tokens.has(id))
+}
+
+/**
+ * Find tokens whose aliases and references lead back to themselves, through
+ * any mix of aliases and composite references. Tokens that only lead into a
+ * loop are not part of it and aren't flagged. Uses Tarjan's strongly
+ * connected components, so each token is visited once. The walk keeps its own
+ * stack rather than recursing, so a very long chain can't overflow the call stack.
+ */
+function checkLoops(tokens: Map<TokenId, TokenAnalysis>, add: Add) {
+  const deps = new Map<TokenId, TokenId[]>()
+  for (const [id, t] of tokens) deps.set(id, dependencies(t.token, tokens))
+
+  const indexOf = new Map<TokenId, number>()
+  const low = new Map<TokenId, number>()
+  const stack: TokenId[] = []
+  const onStack = new Set<TokenId>()
+  let next = 0
+
+  const enter = (id: TokenId) => {
+    indexOf.set(id, next)
+    low.set(id, next)
+    next++
+    stack.push(id)
+    onStack.add(id)
+  }
+
+  /** Called once every dependency of `id` is done: report its loop if `id` starts one. */
+  const finish = (id: TokenId) => {
+    if (low.get(id) !== indexOf.get(id)) return
+    const loop: TokenId[] = []
+    let member: TokenId
+    do {
+      member = stack.pop()!
+      onStack.delete(member)
+      loop.push(member)
+    } while (member !== id)
+    // A single token is a loop only if it points at itself, which only an alias can do here.
+    if (loop.length === 1 && !deps.get(id)!.includes(id)) return
+    const allAliases = loop.every((m) => tokens.get(m)!.token.values[DEFAULT_MODE]?.kind === 'alias')
+    const message = allAliases ? 'Alias chain loops back to this token' : 'References loop back to this token'
+    for (const m of loop) add('alias-circular', m, message, { relatedTokenIds: loop.filter((o) => o !== m) })
+  }
+
+  for (const start of tokens.keys()) {
+    if (indexOf.has(start)) continue
+    // Each frame is a token and how many of its dependencies have been looked at.
+    const walk: { id: TokenId; next: number }[] = [{ id: start, next: 0 }]
+    enter(start)
+    while (walk.length) {
+      const frame = walk[walk.length - 1]!
+      const list = deps.get(frame.id)!
+      if (frame.next < list.length) {
+        const dep = list[frame.next++]!
+        if (!indexOf.has(dep)) {
+          enter(dep)
+          walk.push({ id: dep, next: 0 })
+        } else if (onStack.has(dep)) {
+          low.set(frame.id, Math.min(low.get(frame.id)!, indexOf.get(dep)!))
+        }
+        continue
+      }
+      walk.pop()
+      finish(frame.id)
+      const parent = walk[walk.length - 1]
+      if (parent) low.set(parent.id, Math.min(low.get(parent.id)!, low.get(frame.id)!))
     }
-    seen.add(current.token.id)
-    const next: Token['values'][string] | undefined = current.token.values[DEFAULT_MODE]
-    current = next?.kind === 'alias' ? tokens.get(next.tokenId) : undefined
   }
 }
 
