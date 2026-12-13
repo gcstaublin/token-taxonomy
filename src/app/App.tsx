@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
-import { blankProject, setProjectName } from '../core'
+import { blankProject, PROJECT_FILE_EXTENSION, setProjectName } from '../core'
 import { buildPreset, PRESETS } from '../core/presets'
 import { exampleProject } from './example'
-import { downloadProject, pickProjectFile } from './files'
+import { downloadProject, downloadText, pickProjectFile } from './files'
 import { StoreProvider, useProject, useStore } from './store'
 import { TaxonomyScreen } from './taxonomy/TaxonomyScreen'
 import { TokensScreen } from './tokens/TokensScreen'
@@ -66,8 +66,26 @@ function Specimen() {
   )
 }
 
+/** Shown when this browser holds a project this build can't open, such as one saved by a newer version. */
+function UnreadableStoredNotice({ error, text }: { error: string; text: string }) {
+  return (
+    <div className={styles.storedNotice} role="status">
+      <p className={styles.storedNoticeTitle}>The project saved in this browser couldn't be opened.</p>
+      <p>{error}</p>
+      <p>
+        It's still saved here. Download it to keep a copy: starting or opening another project replaces it.
+      </p>
+      <div>
+        <Button size="small" onPress={() => downloadText('saved-project' + PROJECT_FILE_EXTENSION, text)}>
+          Download the saved project
+        </Button>
+      </div>
+    </div>
+  )
+}
+
 function StartScreen() {
-  const { load } = useStore()
+  const { load, unreadableStored } = useStore()
   const [open, openDialog] = useOpenFile()
   return (
     <main className={styles.start}>
@@ -82,6 +100,7 @@ function StartScreen() {
         </h1>
         <p className={styles.lede}>Define your own naming taxonomy, name tokens with it, and export spec-valid token JSON.</p>
         <Specimen />
+        {unreadableStored && <UnreadableStoredNotice {...unreadableStored} />}
         <div className={styles.startOptions}>
           <Button variant="primary" onPress={() => load(blankProject(), 'Start blank')}>
             Start blank
