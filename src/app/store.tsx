@@ -1,7 +1,7 @@
 // Project state for the app: one immutable project with undo history,
 // saved to this browser automatically.
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react'
 import { commit, createHistory, redo, redoLabel, undo, undoLabel, type History, type Project } from '../core'
 import { rememberProject } from './errorReport'
 import { nextWrite, readStoredProject, STORAGE_KEY, type StoredProject } from './storage'
@@ -84,23 +84,50 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const project = state.history?.present ?? null
   const closed = state.closed
   const changedElsewhere = state.changedElsewhere
+
+  // Write what this tab has now, if it should. Reads the latest state through a
+  // ref, so it can run from a timer or a page event without going stale.
+  const latest = useRef({ project, closed, changedElsewhere })
+  useLayoutEffect(() => {
+    latest.current = { project, closed, changedElsewhere }
+  })
+  const flush = useCallback(() => {
+    const { project, closed, changedElsewhere } = latest.current
+    if (changedElsewhere || (!project && !closed)) return
+    try {
+      const text = project ? JSON.stringify(project) : null
+      const write = nextWrite({ text, lastSaved: lastSaved.current, closed, changedElsewhere })
+      if (write === 'skip') return
+      if (write === 'write') localStorage.setItem(STORAGE_KEY, text!)
+      if (write === 'remove') localStorage.removeItem(STORAGE_KEY)
+      lastSaved.current = text
+      setSaveError(undefined)
+    } catch (e) {
+      setSaveError(e instanceof Error ? e.message : String(e))
+    }
+  }, [])
+
+  // Edits wait a moment, so typing doesn't write on every key. Close removes the
+  // saved project at once: a reload right after must not bring it back.
   useEffect(() => {
     if (changedElsewhere || (!project && !closed)) return
-    const t = setTimeout(() => {
-      try {
-        const text = project ? JSON.stringify(project) : null
-        const write = nextWrite({ text, lastSaved: lastSaved.current, closed, changedElsewhere })
-        if (write === 'skip') return
-        if (write === 'write') localStorage.setItem(STORAGE_KEY, text!)
-        if (write === 'remove') localStorage.removeItem(STORAGE_KEY)
-        lastSaved.current = text
-        setSaveError(undefined)
-      } catch (e) {
-        setSaveError(e instanceof Error ? e.message : String(e))
-      }
-    }, 300)
+    if (!project && closed) return flush()
+    const t = setTimeout(flush, 300)
     return () => clearTimeout(t)
-  }, [project, closed, changedElsewhere])
+  }, [project, closed, changedElsewhere, flush])
+
+  // Closing or reloading the tab, or switching away, doesn't wait for the timer.
+  useEffect(() => {
+    const onHidden = () => {
+      if (document.visibilityState === 'hidden') flush()
+    }
+    window.addEventListener('pagehide', flush)
+    document.addEventListener('visibilitychange', onHidden)
+    return () => {
+      window.removeEventListener('pagehide', flush)
+      document.removeEventListener('visibilitychange', onHidden)
+    }
+  }, [flush])
 
   // Effects run only after a render succeeds, so this holds the last good
   // project for the error screen to offer if a later render fails.
