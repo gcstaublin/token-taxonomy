@@ -426,6 +426,19 @@ describe('column groups', () => {
     ])
   })
 
+  it("skips hidden columns, so one doesn't split a group", () => {
+    // The token table leaves property out, so it shows one Subject band.
+    const cols = [
+      { columnId: 'category', required: false, hidden: false, group: 'Subject' },
+      { columnId: 'property', required: false, hidden: true },
+      { columnId: 'variant', required: false, hidden: false, group: 'Subject' },
+      { columnId: 'state', required: false, hidden: false, group: 'State' },
+    ]
+    expect(columnGroups(cols).map((g) => g.startsGroup)).toEqual([false, false, false, true])
+    // A hidden first column doesn't make the first shown one a start.
+    expect(columnGroups([{ ...cols[1]! }, { ...cols[0]! }]).map((g) => g.startsGroup)).toEqual([false, false])
+  })
+
   it('survives a save and reopen', () => {
     const p = updateLayerColumn(makeProject(), 'base', 'ramp', { group: 'Subject' })
     const back = parseProject(serializeProject(p))

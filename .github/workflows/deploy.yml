@@ -10,9 +10,11 @@ permissions:
   pages: write
   id-token: write
 
+# Let a running deployment finish and queue the next behind it, as GitHub's
+# Pages starter workflow does: cancelling one midway leaves that run failed.
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build:
