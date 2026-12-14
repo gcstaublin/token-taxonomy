@@ -11,6 +11,7 @@ import {
   moveColumn,
   moveLayer,
   moveLayerColumn,
+  moveLayerColumnTo,
   moveWord,
   NAME_SEPARATOR,
   previewRenames,
@@ -37,8 +38,9 @@ import {
 } from '../../core'
 import { useProject } from '../store'
 import { useState } from 'react'
+import { Button as AriaButton, Cell, Column as TableColumn, Row, Table, TableBody, TableHeader, useDragAndDrop } from 'react-aria-components'
 import { AddField, Button, Checkbox, InlineText, MenuButton, ModalDialog, Select, useConfirm } from '../ui/ui'
-import { ArrowDownIcon, ArrowUpIcon, CloseIcon, MoreIcon } from '../ui/icons'
+import { ArrowDownIcon, ArrowUpIcon, CloseIcon, GripIcon, MoreIcon } from '../ui/icons'
 import { RenamePreview } from './RenamePreview'
 import styles from './TaxonomyScreen.module.css'
 
@@ -167,6 +169,17 @@ function LayerCard({ layer, index, confirm }: { layer: Layer; index: number; con
   const groups = columnGroups(layer.columns)
   const edit = (label: string, fn: (p: Project) => Project) => change(label, fn)
 
+  // Drag a column by its grip to any place in the layer, in one step. Keyboard: focus the grip, Enter, arrows, Enter.
+  const { dragAndDropHooks } = useDragAndDrop({
+    getItems: (keys) => [...keys].map((key) => ({ 'text/plain': String(key) })),
+    onReorder: (e) => {
+      const [columnId] = [...e.keys].map(String)
+      if (!columnId) return
+      const position = e.target.dropPosition === 'before' ? 'before' : 'after'
+      edit('Reorder columns', (p) => moveLayerColumnTo(p, layer.id, columnId, String(e.target.key), position))
+    },
+  })
+
   const remove = async () => {
     const ok = await confirm({
       title: `Delete the ${layer.name} layer?`,
@@ -217,76 +230,82 @@ function LayerCard({ layer, index, confirm }: { layer: Layer; index: number; con
 
       {layer.columns.length > 0 ? (
         <>
-          <table className={styles.layerColumns}>
-          <thead>
-            <tr>
-              <th>Column, in name order</th>
-              <th>Group</th>
-              <th>Required</th>
-              <th>Hidden</th>
-              <th>
+          <Table aria-label={`${layer.name} columns, in name order`} className={styles.layerColumns} dragAndDropHooks={dragAndDropHooks} keyboardNavigationBehavior="tab">
+            <TableHeader>
+              <TableColumn className={styles.dragColumn}>
+                <span className={styles.srOnly}>Drag to reorder</span>
+              </TableColumn>
+              <TableColumn isRowHeader>Column, in name order</TableColumn>
+              <TableColumn>Group</TableColumn>
+              <TableColumn>Required</TableColumn>
+              <TableColumn>Hidden</TableColumn>
+              <TableColumn>
                 <span className={styles.srOnly}>Actions</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {layer.columns.map((lc, i) => {
-              const column = project.columns.find((c) => c.id === lc.columnId)
-              const label = column?.label ?? '(missing column)'
-              const startsGroup = groups[i]?.startsGroup
-              return (
-                <tr key={lc.columnId} className={[lc.hidden && styles.hiddenColumn, startsGroup && styles.groupStart].filter(Boolean).join(' ') || undefined}>
-                  <td>{label}</td>
-                  <td>
-                    <InlineText
-                      label={`${label} group`}
-                      value={lc.group ?? ''}
-                      placeholder="—"
-                      className={styles.groupField}
-                      onCommit={(group) => edit(group ? 'Set column group' : 'Clear column group', (p) => updateLayerColumn(p, layer.id, lc.columnId, { group }))}
-                    />
-                  </td>
-                  <td>
-                    {/* Required and Hidden exclude each other; a box that is already ticked can always be unticked. */}
-                    <Checkbox
-                      isSelected={lc.required}
-                      isDisabled={lc.hidden && !lc.required}
-                      onChange={(v) => edit('Change required', (p) => updateLayerColumn(p, layer.id, lc.columnId, { required: v }))}
-                    >
-                      <span className={styles.srOnly}>{label} required{lc.hidden && !lc.required ? ' (not while hidden)' : ''}</span>
-                    </Checkbox>
-                  </td>
-                  <td>
-                    <Checkbox
-                      isSelected={lc.hidden}
-                      isDisabled={lc.required && !lc.hidden}
-                      onChange={(v) => edit(v ? 'Hide column' : 'Show column', (p) => updateLayerColumn(p, layer.id, lc.columnId, { hidden: v }))}
-                    >
-                      <span className={styles.srOnly}>{label} hidden{lc.required && !lc.hidden ? ' (not while required)' : ''}</span>
-                    </Checkbox>
-                  </td>
-                  <td className={styles.rowActions}>
-                    <Button size="small" variant="quiet" aria-label={`Move ${label} earlier`} isDisabled={i === 0} onPress={() => edit('Reorder columns', (p) => moveLayerColumn(p, layer.id, lc.columnId, -1))}>
-                      <ArrowUpIcon />
-                    </Button>
-                    <Button
-                      size="small"
-                      variant="quiet"
-                      aria-label={`Move ${label} later`}
-                      isDisabled={i === layer.columns.length - 1}
-                      onPress={() => edit('Reorder columns', (p) => moveLayerColumn(p, layer.id, lc.columnId, 1))}
-                    >
-                      <ArrowDownIcon />
-                    </Button>
-                    <Button size="small" variant="quiet" aria-label={`Remove ${label} from ${layer.name}`} onPress={() => edit('Remove column from layer', (p) => removeLayerColumn(p, layer.id, lc.columnId))}>
-                      <CloseIcon />
-                    </Button>
-                  </td>
-                </tr>
-              )
-            })}
-          </tbody>
-          </table>
+              </TableColumn>
+            </TableHeader>
+            <TableBody>
+              {layer.columns.map((lc, i) => {
+                const column = project.columns.find((c) => c.id === lc.columnId)
+                const label = column?.label ?? '(missing column)'
+                const startsGroup = groups[i]?.startsGroup
+                return (
+                  <Row key={lc.columnId} id={lc.columnId} className={[styles.columnRow, lc.hidden && styles.hiddenColumn, startsGroup && styles.groupStart].filter(Boolean).join(' ')}>
+                    <Cell className={styles.dragColumn}>
+                      <AriaButton slot="drag" className={styles.drag} aria-label={`Drag ${label} to reorder`}>
+                        <GripIcon />
+                      </AriaButton>
+                    </Cell>
+                    <Cell textValue={label}>{label}</Cell>
+                    <Cell textValue={lc.group ?? ''}>
+                      <InlineText
+                        label={`${label} group`}
+                        value={lc.group ?? ''}
+                        placeholder="—"
+                        className={styles.groupField}
+                        onCommit={(group) => edit(group ? 'Set column group' : 'Clear column group', (p) => updateLayerColumn(p, layer.id, lc.columnId, { group }))}
+                      />
+                    </Cell>
+                    <Cell>
+                      {/* Required and Hidden exclude each other; a box that is already ticked can always be unticked. */}
+                      <Checkbox
+                        isSelected={lc.required}
+                        isDisabled={lc.hidden && !lc.required}
+                        onChange={(v) => edit('Change required', (p) => updateLayerColumn(p, layer.id, lc.columnId, { required: v }))}
+                      >
+                        <span className={styles.srOnly}>{label} required{lc.hidden && !lc.required ? ' (not while hidden)' : ''}</span>
+                      </Checkbox>
+                    </Cell>
+                    <Cell>
+                      <Checkbox
+                        isSelected={lc.hidden}
+                        isDisabled={lc.required && !lc.hidden}
+                        onChange={(v) => edit(v ? 'Hide column' : 'Show column', (p) => updateLayerColumn(p, layer.id, lc.columnId, { hidden: v }))}
+                      >
+                        <span className={styles.srOnly}>{label} hidden{lc.required && !lc.hidden ? ' (not while required)' : ''}</span>
+                      </Checkbox>
+                    </Cell>
+                    <Cell className={styles.rowActions}>
+                      <Button size="small" variant="quiet" aria-label={`Move ${label} earlier`} isDisabled={i === 0} onPress={() => edit('Reorder columns', (p) => moveLayerColumn(p, layer.id, lc.columnId, -1))}>
+                        <ArrowUpIcon />
+                      </Button>
+                      <Button
+                        size="small"
+                        variant="quiet"
+                        aria-label={`Move ${label} later`}
+                        isDisabled={i === layer.columns.length - 1}
+                        onPress={() => edit('Reorder columns', (p) => moveLayerColumn(p, layer.id, lc.columnId, 1))}
+                      >
+                        <ArrowDownIcon />
+                      </Button>
+                      <Button size="small" variant="quiet" aria-label={`Remove ${label} from ${layer.name}`} onPress={() => edit('Remove column from layer', (p) => removeLayerColumn(p, layer.id, lc.columnId))}>
+                        <CloseIcon />
+                      </Button>
+                    </Cell>
+                  </Row>
+                )
+              })}
+            </TableBody>
+          </Table>
           <p className={styles.groupHelp}>Neighbouring columns with the same group are labelled together above the token table's headings.</p>
           <p className={styles.groupHelp}>A required column can't be hidden, and a hidden column can't be required: hidden columns are left out of names and the token table, so a word couldn't be added there.</p>
         </>
