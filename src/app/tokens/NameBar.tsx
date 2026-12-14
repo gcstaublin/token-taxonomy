@@ -28,7 +28,9 @@ function unknownWords(project: Project, layer: Layer, tokenId: string): Unknown[
   const token = project.tokens.find((t) => t.id === tokenId)
   if (!token) return []
   const out: Unknown[] = []
+  // Hidden columns aren't part of the name, so their words aren't flagged.
   for (const lc of layer.columns) {
+    if (lc.hidden) continue
     const cell = token.cells[lc.columnId]
     if (cell && 'unknown' in cell && cell.unknown.trim()) {
       const label = project.columns.find((c) => c.id === lc.columnId)?.label ?? lc.columnId

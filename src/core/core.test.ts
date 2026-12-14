@@ -155,6 +155,19 @@ describe('validation', () => {
     )
   })
 
+  it("doesn't check words in a hidden column, which isn't part of the name", () => {
+    const p = makeProject({ tokens: [tok('a', 'semantic', { category: 'color', property: 'fill', state: 'pressd' }, { type: 'color' })] })
+    expect(codes(p, 'a')).toContain('unknown-word')
+    p.layers[1]!.columns.find((c) => c.columnId === 'state')!.hidden = true
+    expect(codes(p, 'a')).not.toContain('unknown-word')
+    // A word removed from the taxonomy isn't flagged there either.
+    const q = makeProject({ tokens: [tok('a', 'semantic', { category: 'color', property: 'fill', state: 'hover' }, { type: 'color' })] })
+    q.columns.find((c) => c.id === 'state')!.words = []
+    expect(codes(q, 'a')).toContain('unknown-word')
+    q.layers[1]!.columns.find((c) => c.columnId === 'state')!.hidden = true
+    expect(codes(q, 'a')).not.toContain('unknown-word')
+  })
+
   it('blocks a row with no type', () => {
     const p = makeProject({ tokens: [tok('a', 'semantic', { property: 'fill' })] })
     expect(codes(p, 'a')).toContain('no-type')
