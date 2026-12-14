@@ -160,7 +160,8 @@ const DROP = -20 // a word with nowhere to go
 /**
  * Match pasted names to a layer's columns. `known`, when given for a name,
  * already says which word goes in which column (by column ID), as this tool's
- * own export data does; those names skip matching.
+ * own export data does; those names skip matching. `withValues` says the names
+ * are tokens with values of their own (a JSON paste), not just names.
  */
 export function matchNames(
   project: Project,
@@ -168,6 +169,7 @@ export function matchNames(
   names: string[],
   choices: WordChoices = {},
   known: (Record<string, string> | undefined)[] = [],
+  withValues = false,
 ): NameMatch[] {
   const layer = project.layers.find((l) => l.id === layerId)
   if (!layer) return []
@@ -191,10 +193,16 @@ export function matchNames(
   return names.map((input, i) => {
     const given = known[i]
     const matched = given ? place(given, columns, lexicon) : align(stripPrefix(splitName(input), prefix), columns, lexicon)
-    const cells = matched.cells.map(firstSpelling)
+    const nameOf = (cells: MatchedCell[]) => [...prefix, ...cells.map((c) => c.text)].join(NAME_SEPARATOR)
+    let cells = matched.cells.map(firstSpelling)
+    // Pasted tokens (JSON) bring their own values, so two that differ only in
+    // a word's case stay two tokens, each with its own spelling, rather than
+    // the second becoming a repeat that can't be added. Pasted names are
+    // plain text, so a repeat there is just the same name twice.
+    if (withValues && seen.has(nameOf(cells)) && !seen.has(nameOf(matched.cells))) cells = matched.cells
     const dropped = matched.dropped
     const unclear = given ? {} : findUnclear(cells, columns)
-    const name = [...prefix, ...cells.map((c) => c.text)].join(NAME_SEPARATOR)
+    const name = nameOf(cells)
     const duplicate = seen.has(name)
     seen.add(name)
     return { input, prefix, cells, unclear, dropped, name, exists: existing.has(name), duplicate }

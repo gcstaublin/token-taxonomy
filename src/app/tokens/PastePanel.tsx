@@ -65,10 +65,10 @@ function PasteFlow({ layer, onClose, onAdded }: { layer: Layer; onClose: () => v
   }, [step])
 
   // The first match, without choices, finds the unknown words. Choices start from it.
-  const first = useMemo(() => matchNames(project, layer.id, names, {}, known), [project, layer.id, names, known])
+  const first = useMemo(() => matchNames(project, layer.id, names, {}, known, json), [project, layer.id, names, known, json])
   const words = useMemo(() => pastedWords(first), [first])
   const [choices, setChoices] = useState<WordChoices>({})
-  const matches = useMemo(() => matchNames(project, layer.id, names, choices, known), [project, layer.id, names, choices, known])
+  const matches = useMemo(() => matchNames(project, layer.id, names, choices, known, json), [project, layer.id, names, choices, known, json])
   /** A token this tool exported from another layer: left out unless ticked. */
   const otherLayer = (i: number) => {
     const from = jsonTokens[i]?.tool?.layer
