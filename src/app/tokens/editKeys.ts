@@ -3,11 +3,18 @@
 //   Arrow keys on a cell           -> React Aria moves between cells
 //   Enter / F2 on a cell           -> edit it
 //   typing a character on a cell   -> edit it, replacing the text with what's typed
+//                                     (not Space, and not with Cmd, Ctrl or Alt held)
 //   Escape in an editor            -> cancel and return to the cell, even with its list open
 //   Tab / Shift+Tab in an editor   -> commit, move to the next / previous cell
 //   Tab / Shift+Tab anywhere else  -> leave the table (it is one tab stop,
 //                                     as in the WAI-ARIA grid pattern)
 // Cells that hold a plain control (type menu, buttons): Enter focuses it.
+// Row selection, handled first by onSelectionKeys in TokensScreen.tsx:
+//   Space on a cell                -> select or deselect the row
+//   Shift+Space on a cell          -> the same for the range from the last row toggled
+//                                     (just this row if that one isn't on show)
+//   Escape on a cell               -> clear the selection, if any rows are selected
+//   Cmd/Ctrl+A on a cell           -> select every row on show
 import type { KeyboardEvent } from 'react'
 
 export const START_EDIT = 'tokentable:startedit'

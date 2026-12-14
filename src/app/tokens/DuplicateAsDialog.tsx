@@ -66,6 +66,10 @@ export function DuplicateAsDialog(props: {
   const unknown = column ? words.filter((w) => !column.words.some((x) => x.text === w)) : []
   const suggestions = column ? column.words.map((w) => w.text).filter((w) => !current.includes(w) && !words.includes(w)) : []
 
+  // TokensScreen builds tokenIds afresh each time it renders, so the memo is
+  // keyed on the ids as one string: otherwise any render of the screen behind
+  // the dialog would re-run the duplicate and a full analyze.
+  const idsKey = JSON.stringify(tokenIds)
   const preview = useMemo(() => {
     if (!columnId || !words.length) return undefined
     const as: DuplicateAs = { columnId, words, values }
@@ -77,7 +81,7 @@ export function DuplicateAsDialog(props: {
       repointed: r.repointed,
       names: r.tokenIds.map((id) => ({ id, name: a.tokens.get(id)?.name ?? '', clash: clash.has(id) })),
     }
-  }, [project, tokenIds, columnId, text, values])
+  }, [project, idsKey, columnId, text, values])
 
   const count = preview?.names.length ?? 0
   const clashes = preview?.names.filter((n) => n.clash).length ?? 0
