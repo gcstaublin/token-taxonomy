@@ -324,13 +324,17 @@ export type ColumnGroupInfo = {
 }
 
 /**
- * Where groups start and end among a layer's columns, in order. Pass the
- * columns actually shown, so a hidden column doesn't split a group.
+ * Where groups start and end among a layer's columns, in order. Hidden columns
+ * are left out of the token table, so they're skipped: one never starts a
+ * group, and one between two columns of a group doesn't split it.
  */
 export function columnGroups(columns: LayerColumn[]): ColumnGroupInfo[] {
-  return columns.map((c, i) => {
-    const prev = columns[i - 1]
-    return { group: c.group, startsGroup: i > 0 && prev?.group !== c.group }
+  let prev: LayerColumn | undefined
+  return columns.map((c) => {
+    if (c.hidden) return { group: c.group, startsGroup: false }
+    const startsGroup = prev !== undefined && prev.group !== c.group
+    prev = c
+    return { group: c.group, startsGroup }
   })
 }
 
