@@ -37,7 +37,7 @@ export function pickProjectFile(): Promise<ParseResult | undefined> {
         text = await file.text()
       } catch {
         // For example a file on a network drive that has gone away.
-        return resolve({ ok: false, error: "Couldn't read the file." })
+        return resolve({ ok: false, error: "Couldn't read the file. It may have been moved, or be on a drive that's no longer connected." })
       }
       resolve(parseProject(text))
     }

@@ -21,6 +21,6 @@ describe('pickProjectFile', () => {
 
   it("says so when the file can't be read, instead of never settling", async () => {
     chooseFile({ text: () => Promise.reject(new DOMException('gone', 'NotReadableError')) })
-    expect(await pickProjectFile()).toEqual({ ok: false, error: "Couldn't read the file." })
+    expect(await pickProjectFile()).toEqual({ ok: false, error: "Couldn't read the file. It may have been moved, or be on a drive that's no longer connected." })
   })
 })
