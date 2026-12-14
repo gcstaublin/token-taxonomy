@@ -12,6 +12,7 @@
 // Row selection, handled first by onSelectionKeys in TokensScreen.tsx:
 //   Space on a cell                -> select or deselect the row
 //   Shift+Space on a cell          -> the same for the range from the last row toggled
+//                                     (just this row if that one isn't on show)
 //   Escape on a cell               -> clear the selection, if any rows are selected
 //   Cmd/Ctrl+A on a cell           -> select every row on show
 import type { KeyboardEvent } from 'react'
