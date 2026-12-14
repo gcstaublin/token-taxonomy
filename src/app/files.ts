@@ -32,7 +32,14 @@ export function pickProjectFile(): Promise<ParseResult | undefined> {
     input.onchange = async () => {
       const file = input.files?.[0]
       if (!file) return resolve(undefined)
-      resolve(parseProject(await file.text()))
+      let text: string
+      try {
+        text = await file.text()
+      } catch {
+        // For example a file on a network drive that has gone away.
+        return resolve({ ok: false, error: "Couldn't read the file." })
+      }
+      resolve(parseProject(text))
     }
     input.oncancel = () => resolve(undefined)
     input.click()
