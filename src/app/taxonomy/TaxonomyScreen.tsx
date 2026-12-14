@@ -11,6 +11,7 @@ import {
   moveColumn,
   moveLayer,
   moveLayerColumn,
+  moveLayerColumnTo,
   moveWord,
   NAME_SEPARATOR,
   previewRenames,
@@ -36,9 +37,10 @@ import {
   type TypeRule,
 } from '../../core'
 import { useProject } from '../store'
-import { useState } from 'react'
+import { useRef, useState, type DragEvent } from 'react'
+import { useDrag, useDrop } from 'react-aria-components'
 import { AddField, Button, Checkbox, InlineText, MenuButton, ModalDialog, Select, useConfirm } from '../ui/ui'
-import { ArrowDownIcon, ArrowUpIcon, CloseIcon, MoreIcon } from '../ui/icons'
+import { ArrowDownIcon, ArrowUpIcon, CloseIcon, GripIcon, MoreIcon } from '../ui/icons'
 import { RenamePreview } from './RenamePreview'
 import styles from './TaxonomyScreen.module.css'
 
@@ -158,6 +160,140 @@ function exampleName(project: Project, layer: Layer): { text: string; fromToken:
   return { text: parts.join(NAME_SEPARATOR), fromToken: false }
 }
 
+type DraggedColumn = { columnId: string; index: number; label: string } | undefined
+
+/** Only rows of the same layer take a dragged column; browsers won't paste this type into text fields. */
+const LAYER_COLUMN_DRAG_TYPE = 'application/x-token-taxonomy-layer-column'
+
+/**
+ * A row of a layer's column table. Drag its grip onto another row and the column
+ * takes that row's place, in one step. With the keyboard: focus the grip, press
+ * Enter, Tab to a row, and press Enter. Only the grip is draggable, so text in
+ * the group field can still be selected with the mouse, and Tab still moves
+ * through every control.
+ */
+function LayerColumnRow({
+  layer,
+  lc,
+  index,
+  label,
+  startsGroup,
+  dragging,
+  draggingRef,
+  setDragging,
+  edit,
+}: {
+  layer: Layer
+  lc: Layer['columns'][number]
+  index: number
+  label: string
+  startsGroup: boolean
+  dragging: DraggedColumn
+  draggingRef: { current: DraggedColumn }
+  setDragging: (d: DraggedColumn) => void
+  edit: (label: string, fn: (p: Project) => Project) => void
+}) {
+  const rowRef = useRef<HTMLTableRowElement>(null)
+  const { dragProps, isDragging } = useDrag({
+    getItems: () => [{ [LAYER_COLUMN_DRAG_TYPE]: lc.columnId }],
+    getAllowedDropOperations: () => ['move'],
+    onDragStart: () => setDragging({ columnId: lc.columnId, index, label }),
+    onDragEnd: () => setDragging(undefined),
+  })
+  const { dropProps, isDropTarget } = useDrop({
+    ref: rowRef,
+    getDropOperation: (types) => {
+      const d = draggingRef.current
+      return d && d.columnId !== lc.columnId && types.has(LAYER_COLUMN_DRAG_TYPE) ? 'move' : 'cancel'
+    },
+    onDrop: () => {
+      const d = draggingRef.current
+      if (!d || d.columnId === lc.columnId) return
+      // A keyboard drop leaves focus on this row, which stops taking focus once the drag ends.
+      const tbody = document.activeElement === rowRef.current ? rowRef.current?.closest('tbody') : undefined
+      // Taking this row's place: a column moving down goes after it, one moving up before it.
+      edit('Reorder columns', (p) => moveLayerColumnTo(p, layer.id, d.columnId, lc.columnId, d.index < index ? 'after' : 'before'))
+      if (tbody) requestAnimationFrame(() => tbody.querySelector<HTMLElement>(`[data-drag-column="${CSS.escape(d.columnId)}"]`)?.focus())
+    },
+  })
+  // Show the whole row under the pointer while dragging, not just the grip.
+  const onDragStart = (e: DragEvent<HTMLElement>) => {
+    dragProps.onDragStart?.(e)
+    if (rowRef.current) e.dataTransfer.setDragImage(rowRef.current, 16, rowRef.current.offsetHeight / 2)
+  }
+  const target = dragging && dragging.columnId !== lc.columnId
+  const className = [
+    lc.hidden && styles.hiddenColumn,
+    startsGroup && styles.groupStart,
+    isDragging && styles.dragging,
+    isDropTarget && (dragging && dragging.index < index ? styles.dropAfter : styles.dropBefore),
+  ]
+    .filter(Boolean)
+    .join(' ')
+  return (
+    <tr
+      ref={rowRef}
+      {...dropProps}
+      // A keyboard drag moves focus from row to row, so rows take focus only then.
+      tabIndex={target ? -1 : undefined}
+      aria-label={target ? `Move ${dragging.label} to ${label}'s place` : undefined}
+      className={className || undefined}
+    >
+      <td className={styles.dragColumn}>
+        <span {...dragProps} onDragStart={onDragStart} role="button" tabIndex={0} aria-label={`Drag ${label} to reorder`} data-drag-column={lc.columnId} className={styles.drag}>
+          <GripIcon />
+        </span>
+      </td>
+      <td>{label}</td>
+      <td>
+        <InlineText
+          label={`${label} group`}
+          value={lc.group ?? ''}
+          placeholder="—"
+          className={styles.groupField}
+          onCommit={(group) => edit(group ? 'Set column group' : 'Clear column group', (p) => updateLayerColumn(p, layer.id, lc.columnId, { group }))}
+        />
+      </td>
+      <td>
+        {/* Required and Hidden exclude each other; a box that is already ticked can always be unticked. */}
+        <Checkbox
+          isSelected={lc.required}
+          isDisabled={lc.hidden && !lc.required}
+          onChange={(v) => edit('Change required', (p) => updateLayerColumn(p, layer.id, lc.columnId, { required: v }))}
+        >
+          <span className={styles.srOnly}>{label} required{lc.hidden && !lc.required ? ' (not while hidden)' : ''}</span>
+        </Checkbox>
+      </td>
+      <td>
+        <Checkbox
+          isSelected={lc.hidden}
+          isDisabled={lc.required && !lc.hidden}
+          onChange={(v) => edit(v ? 'Hide column' : 'Show column', (p) => updateLayerColumn(p, layer.id, lc.columnId, { hidden: v }))}
+        >
+          <span className={styles.srOnly}>{label} hidden{lc.required && !lc.hidden ? ' (not while required)' : ''}</span>
+        </Checkbox>
+      </td>
+      <td className={styles.rowActions}>
+        <Button size="small" variant="quiet" aria-label={`Move ${label} earlier`} isDisabled={index === 0} onPress={() => edit('Reorder columns', (p) => moveLayerColumn(p, layer.id, lc.columnId, -1))}>
+          <ArrowUpIcon />
+        </Button>
+        <Button
+          size="small"
+          variant="quiet"
+          aria-label={`Move ${label} later`}
+          isDisabled={index === layer.columns.length - 1}
+          onPress={() => edit('Reorder columns', (p) => moveLayerColumn(p, layer.id, lc.columnId, 1))}
+        >
+          <ArrowDownIcon />
+        </Button>
+        <Button size="small" variant="quiet" aria-label={`Remove ${label} from ${layer.name}`} onPress={() => edit('Remove column from layer', (p) => removeLayerColumn(p, layer.id, lc.columnId))}>
+          <CloseIcon />
+        </Button>
+      </td>
+    </tr>
+  )
+}
+
 function LayerCard({ layer, index, confirm }: { layer: Layer; index: number; confirm: Confirm }) {
   const { project } = useProject()
   const change = useTaxonomyChange(confirm)
@@ -166,6 +302,15 @@ function LayerCard({ layer, index, confirm }: { layer: Layer; index: number; con
   const unused = project.columns.filter((c) => !layer.columns.some((lc) => lc.columnId === c.id))
   const groups = columnGroups(layer.columns)
   const edit = (label: string, fn: (p: Project) => Project) => change(label, fn)
+
+  // The column being dragged, if any. A ref as well as state: a keyboard drag asks
+  // the rows whether they take the drop before React has re-rendered.
+  const draggingRef = useRef<DraggedColumn>(undefined)
+  const [dragging, setDraggingState] = useState<DraggedColumn>()
+  const setDragging = (d: DraggedColumn) => {
+    draggingRef.current = d
+    setDraggingState(d)
+  }
 
   const remove = async () => {
     const ok = await confirm({
@@ -218,74 +363,40 @@ function LayerCard({ layer, index, confirm }: { layer: Layer; index: number; con
       {layer.columns.length > 0 ? (
         <>
           <table className={styles.layerColumns}>
-          <thead>
-            <tr>
-              <th>Column, in name order</th>
-              <th>Group</th>
-              <th>Required</th>
-              <th>Hidden</th>
-              <th>
-                <span className={styles.srOnly}>Actions</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {layer.columns.map((lc, i) => {
-              const column = project.columns.find((c) => c.id === lc.columnId)
-              const label = column?.label ?? '(missing column)'
-              const startsGroup = groups[i]?.startsGroup
-              return (
-                <tr key={lc.columnId} className={[lc.hidden && styles.hiddenColumn, startsGroup && styles.groupStart].filter(Boolean).join(' ') || undefined}>
-                  <td>{label}</td>
-                  <td>
-                    <InlineText
-                      label={`${label} group`}
-                      value={lc.group ?? ''}
-                      placeholder="—"
-                      className={styles.groupField}
-                      onCommit={(group) => edit(group ? 'Set column group' : 'Clear column group', (p) => updateLayerColumn(p, layer.id, lc.columnId, { group }))}
-                    />
-                  </td>
-                  <td>
-                    {/* Required and Hidden exclude each other; a box that is already ticked can always be unticked. */}
-                    <Checkbox
-                      isSelected={lc.required}
-                      isDisabled={lc.hidden && !lc.required}
-                      onChange={(v) => edit('Change required', (p) => updateLayerColumn(p, layer.id, lc.columnId, { required: v }))}
-                    >
-                      <span className={styles.srOnly}>{label} required{lc.hidden && !lc.required ? ' (not while hidden)' : ''}</span>
-                    </Checkbox>
-                  </td>
-                  <td>
-                    <Checkbox
-                      isSelected={lc.hidden}
-                      isDisabled={lc.required && !lc.hidden}
-                      onChange={(v) => edit(v ? 'Hide column' : 'Show column', (p) => updateLayerColumn(p, layer.id, lc.columnId, { hidden: v }))}
-                    >
-                      <span className={styles.srOnly}>{label} hidden{lc.required && !lc.hidden ? ' (not while required)' : ''}</span>
-                    </Checkbox>
-                  </td>
-                  <td className={styles.rowActions}>
-                    <Button size="small" variant="quiet" aria-label={`Move ${label} earlier`} isDisabled={i === 0} onPress={() => edit('Reorder columns', (p) => moveLayerColumn(p, layer.id, lc.columnId, -1))}>
-                      <ArrowUpIcon />
-                    </Button>
-                    <Button
-                      size="small"
-                      variant="quiet"
-                      aria-label={`Move ${label} later`}
-                      isDisabled={i === layer.columns.length - 1}
-                      onPress={() => edit('Reorder columns', (p) => moveLayerColumn(p, layer.id, lc.columnId, 1))}
-                    >
-                      <ArrowDownIcon />
-                    </Button>
-                    <Button size="small" variant="quiet" aria-label={`Remove ${label} from ${layer.name}`} onPress={() => edit('Remove column from layer', (p) => removeLayerColumn(p, layer.id, lc.columnId))}>
-                      <CloseIcon />
-                    </Button>
-                  </td>
-                </tr>
-              )
-            })}
-          </tbody>
+            <thead>
+              <tr>
+                <th className={styles.dragColumn}>
+                  <span className={styles.srOnly}>Drag to reorder</span>
+                </th>
+                <th>Column, in name order</th>
+                <th>Group</th>
+                <th>Required</th>
+                <th>Hidden</th>
+                <th>
+                  <span className={styles.srOnly}>Actions</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {layer.columns.map((lc, i) => {
+                const column = project.columns.find((c) => c.id === lc.columnId)
+                const label = column?.label ?? '(missing column)'
+                return (
+                  <LayerColumnRow
+                    key={lc.columnId}
+                    layer={layer}
+                    lc={lc}
+                    index={i}
+                    label={label}
+                    startsGroup={!!groups[i]?.startsGroup}
+                    dragging={dragging}
+                    draggingRef={draggingRef}
+                    setDragging={setDragging}
+                    edit={edit}
+                  />
+                )
+              })}
+            </tbody>
           </table>
           <p className={styles.groupHelp}>Neighbouring columns with the same group are labelled together above the token table's headings.</p>
           <p className={styles.groupHelp}>A required column can't be hidden, and a hidden column can't be required: hidden columns are left out of names and the token table, so a word couldn't be added there.</p>

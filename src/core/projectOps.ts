@@ -338,6 +338,20 @@ export function moveLayerColumn(p: Project, layerId: string, columnId: string, d
   return mapLayerColumns(p, layerId, (cols) => moveBy(cols, (c) => c.columnId === columnId, delta))
 }
 
+/** Move a layer column to just before or after another, in one step (drag and drop). */
+export function moveLayerColumnTo(p: Project, layerId: string, columnId: string, targetId: string, position: 'before' | 'after'): Project {
+  if (columnId === targetId) return p
+  return mapLayerColumns(p, layerId, (cols) => {
+    const moving = cols.find((c) => c.columnId === columnId)
+    const rest = cols.filter((c) => c.columnId !== columnId)
+    let at = rest.findIndex((c) => c.columnId === targetId)
+    if (!moving || at < 0) return cols
+    if (position === 'after') at++
+    rest.splice(at, 0, moving)
+    return rest
+  })
+}
+
 // ---------- type rules ----------
 
 export function addTypeRule(p: Project, rule: Omit<TypeRule, 'id'>, newId: IdMaker = makeId): Project {

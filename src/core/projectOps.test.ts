@@ -17,6 +17,7 @@ import {
   duplicateTokensAs,
   layersUsingColumn,
   moveLayerColumn,
+  moveLayerColumnTo,
   moveTokens,
   parseProject,
   redo,
@@ -104,6 +105,25 @@ describe('columns and layers', () => {
     const removed = removeLayerColumn(p, 'semantic', 'state')
     expect(names(removed)).toEqual(['color-primary'])
     expect(names(addLayerColumn(removed, 'semantic', 'state'))).toEqual(['color-primary-hover'])
+  })
+
+  it('moves a layer column to any place in one step', () => {
+    const p = makeProject() // semantic: category, property, variant, surface, state
+    const order = (q: typeof p) => q.layers[1]!.columns.map((c) => c.columnId)
+    expect(order(moveLayerColumnTo(p, 'semantic', 'state', 'category', 'before'))).toEqual(['state', 'category', 'property', 'variant', 'surface'])
+    expect(order(moveLayerColumnTo(p, 'semantic', 'category', 'state', 'after'))).toEqual(['property', 'variant', 'surface', 'state', 'category'])
+    expect(order(moveLayerColumnTo(p, 'semantic', 'surface', 'property', 'after'))).toEqual(['category', 'property', 'surface', 'variant', 'state'])
+    // The column keeps its settings, and other layers aren't touched.
+    const moved = moveLayerColumnTo(p, 'semantic', 'category', 'state', 'after')
+    expect(moved.layers[1]!.columns.at(-1)).toEqual(p.layers[1]!.columns[0])
+    expect(moved.layers[2]).toBe(p.layers[2])
+  })
+
+  it('leaves the layer as it is for a column moved onto itself or to a column it lacks', () => {
+    const p = makeProject()
+    expect(moveLayerColumnTo(p, 'semantic', 'state', 'state', 'before')).toBe(p)
+    expect(moveLayerColumnTo(p, 'semantic', 'state', 'ramp', 'before').layers[1]!.columns).toEqual(p.layers[1]!.columns)
+    expect(moveLayerColumnTo(p, 'semantic', 'ramp', 'state', 'before').layers[1]!.columns).toEqual(p.layers[1]!.columns)
   })
 
   it('never makes a layer column both required and hidden', () => {
