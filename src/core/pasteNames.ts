@@ -177,10 +177,22 @@ export function matchNames(
   const index = indexProject(project)
   const existing = new Set(project.tokens.map((t) => tokenName(project, t, index)))
   const seen = new Set<string>()
+  // Matching ignores case, so a new word pasted as both "BG" and "bg" is one
+  // word: every name gets the spelling it first appears in, and it's added once.
+  const spelling = new Map<string, string>()
+  const firstSpelling = (c: MatchedCell): MatchedCell => {
+    if (c.kind !== 'add') return c
+    const key = `${c.columnId}\n${wordKey(c.text)}`
+    const first = spelling.get(key)
+    if (first === undefined) spelling.set(key, c.text)
+    return first === undefined || first === c.text ? c : { ...c, text: first }
+  }
 
   return names.map((input, i) => {
     const given = known[i]
-    const { cells, dropped } = given ? place(given, columns, lexicon) : align(stripPrefix(splitName(input), prefix), columns, lexicon)
+    const matched = given ? place(given, columns, lexicon) : align(stripPrefix(splitName(input), prefix), columns, lexicon)
+    const cells = matched.cells.map(firstSpelling)
+    const dropped = matched.dropped
     const unclear = given ? {} : findUnclear(cells, columns)
     const name = [...prefix, ...cells.map((c) => c.text)].join(NAME_SEPARATOR)
     const duplicate = seen.has(name)

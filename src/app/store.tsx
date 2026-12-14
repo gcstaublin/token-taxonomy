@@ -174,13 +174,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   )
 
   // Cmd/Ctrl+Z and Shift+Cmd/Ctrl+Z (or Ctrl+Y), except while typing in a field,
-  // where the browser's own text undo applies.
+  // where the browser's own text undo applies, and while a modal is open: its
+  // preview (renames, duplicates, a paste) was worked out from the project as it
+  // was, and the Undo and Redo buttons are behind it anyway.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const mod = e.metaKey || e.ctrlKey
       if (!mod) return
       const t = e.target as HTMLElement
       if (t.closest('input, textarea, [contenteditable=true]')) return
+      if (document.querySelector('[data-modal]')) return
       const key = e.key.toLowerCase()
       if (key === 'z' && !e.shiftKey) dispatch({ type: 'undo' })
       else if ((key === 'z' && e.shiftKey) || key === 'y') dispatch({ type: 'redo' })

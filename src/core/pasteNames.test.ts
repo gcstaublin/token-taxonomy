@@ -174,6 +174,19 @@ describe('adding pasted tokens', () => {
     expect(p.tokens.find((t) => t.id === tokenIds[0])).toMatchObject({ status: 'draft', values: {} })
   })
 
+  it('adds a new word pasted in two cases once, spelled as it first appears', () => {
+    const p0 = makeProject()
+    const names = ['color-fill-Tertiary-bg-idle', 'color-fill-tertiary-bg-hover']
+    const matches = matchNames(p0, 'semantic', names, defaultChoices(pastedWords(matchNames(p0, 'semantic', names))))
+    // The review shows the names as they'll be added.
+    expect(matches.map((m) => m.name)).toEqual(['color-fill-Tertiary-bg-idle', 'color-fill-Tertiary-bg-hover'])
+    const { project: p, tokenIds } = applyPaste(p0, 'semantic', matches, ids)
+    const added = p.columns.find((c) => c.id === 'variant')!.words.filter((w) => w.text.toLowerCase() === 'tertiary')
+    expect(added.map((w) => w.text)).toEqual(['Tertiary'])
+    expect(tokenIds.map((id) => p.tokens.find((t) => t.id === id)!.cells.variant)).toEqual([{ wordId: added[0]!.id }, { wordId: added[0]!.id }])
+    expect(analyze(p).issues.filter((i) => tokenIds.includes(i.tokenId) && (i.code === 'case-collision' || i.code === 'unknown-word'))).toEqual([])
+  })
+
   it('keeps a word flagged when asked, without adding it', () => {
     const p0 = makeProject()
     const matches = matchNames(p0, 'semantic', ['color-tertiary'], { tertiary: { action: 'flag', columnId: 'variant' } })

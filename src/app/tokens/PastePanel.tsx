@@ -36,7 +36,7 @@ import styles from './PastePanel.module.css'
 
 export function PastePanel(props: { layer: Layer; isOpen: boolean; onClose: () => void; onAdded: (tokenIds: string[]) => void }) {
   return (
-    <ModalOverlay isOpen={props.isOpen} onOpenChange={(open) => !open && props.onClose()} isDismissable className={styles.overlay}>
+    <ModalOverlay isOpen={props.isOpen} onOpenChange={(open) => !open && props.onClose()} isDismissable className={styles.overlay} data-modal>
       <Modal className={styles.modal}>
         <Dialog className={styles.dialog} aria-label={`Paste into ${props.layer.name}`}>
           <PasteFlow {...props} />
