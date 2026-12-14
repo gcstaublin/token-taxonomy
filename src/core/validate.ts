@@ -218,24 +218,26 @@ function checkCells(
   for (const lc of layer.columns) {
     const cell = token.cells[lc.columnId]
     const label = index.columns.get(lc.columnId)?.label ?? lc.columnId
+    const text = cellText(cell, index)
+    if (lc.hidden) {
+      // A hidden column is left out of the name and the token table, so its
+      // words aren't checked: a flag there couldn't be fixed where it shows.
+      // Only a project saved before Required and Hidden were kept apart can
+      // have both, and that one is fixed on the Taxonomy screen.
+      if (lc.required && text === undefined)
+        add('required-empty', token.id, `${label} is required but hidden. Show it or stop requiring it on the Taxonomy screen.`, { columnId: lc.columnId })
+      continue
+    }
     if (cell && 'unknown' in cell && cell.unknown.trim()) {
       add('unknown-word', token.id, `"${cell.unknown}" isn't a ${label} word yet`, { columnId: lc.columnId })
     } else if (cell && 'wordId' in cell && !index.words.has(cell.wordId)) {
       add('unknown-word', token.id, `A ${label} word was removed from the taxonomy`, { columnId: lc.columnId })
     }
-    const text = cellText(cell, index)
-    if (lc.required && text === undefined)
-      add(
-        'required-empty',
-        token.id,
-        // Only a project saved before Required and Hidden were kept apart can have both.
-        lc.hidden ? `${label} is required but hidden. Show it or stop requiring it on the Taxonomy screen.` : `${label} is required`,
-        { columnId: lc.columnId },
-      )
+    if (lc.required && text === undefined) add('required-empty', token.id, `${label} is required`, { columnId: lc.columnId })
     // A word's text goes into the name as it is, so a blank one leaves an empty part.
-    if (!lc.hidden && text !== undefined && !text.trim())
+    if (text !== undefined && !text.trim())
       add('invalid-name', token.id, `The ${label} word is blank, so the name has an empty part. Give the word some text.`, { columnId: lc.columnId })
-    else if (!lc.hidden && text !== undefined && text !== text.trim())
+    else if (text !== undefined && text !== text.trim())
       add('invalid-name', token.id, `The ${label} word "${text}" starts or ends with a space`, { columnId: lc.columnId })
   }
 }
