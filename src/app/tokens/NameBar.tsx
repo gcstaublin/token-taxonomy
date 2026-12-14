@@ -24,17 +24,21 @@ import styles from './NameBar.module.css'
 
 type Unknown = { columnId: string; label: string; text: string }
 
-function unknownWords(project: Project, layer: Layer, tokenId: string): Unknown[] {
+/**
+ * The row's typed words that aren't in the taxonomy, taken from its
+ * unknown-word issues so the name bar flags exactly what validation does
+ * (hidden columns, for one, are left out there).
+ */
+function unknownWords(project: Project, tokenId: string, rowIssues: Issue[]): Unknown[] {
   const token = project.tokens.find((t) => t.id === tokenId)
   if (!token) return []
   const out: Unknown[] = []
-  // Hidden columns aren't part of the name, so their words aren't flagged.
-  for (const lc of layer.columns) {
-    if (lc.hidden) continue
-    const cell = token.cells[lc.columnId]
-    if (cell && 'unknown' in cell && cell.unknown.trim()) {
-      const label = project.columns.find((c) => c.id === lc.columnId)?.label ?? lc.columnId
-      out.push({ columnId: lc.columnId, label, text: cell.unknown })
+  for (const i of rowIssues) {
+    if (i.code !== 'unknown-word' || !i.columnId) continue
+    const cell = token.cells[i.columnId]
+    if (cell && 'unknown' in cell) {
+      const label = project.columns.find((c) => c.id === i.columnId)?.label ?? i.columnId
+      out.push({ columnId: i.columnId, label, text: cell.unknown })
     }
   }
   return out
@@ -71,8 +75,8 @@ export function NameBar(props: { project: Project; layer: Layer; analysis: Analy
     const word = 'unknown' in cell ? cell.unknown : column?.words.find((w) => w.id === cell.wordId)?.text
     parts.push({ word, column: column?.label ?? lc.columnId, flagged: 'unknown' in cell })
   }
-  const unknown = unknownWords(project, layer, token.id)
   const rowIssues = props.issues.get(token.id) ?? []
+  const unknown = unknownWords(project, token.id, rowIssues)
   const others = rowIssues.filter((i) => i.code !== 'unknown-word' && i.code !== 'placeholder')
   const unknownNote =
     (unknown.length === 1
