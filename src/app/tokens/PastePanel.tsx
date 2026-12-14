@@ -36,7 +36,7 @@ import styles from './PastePanel.module.css'
 
 export function PastePanel(props: { layer: Layer; isOpen: boolean; onClose: () => void; onAdded: (tokenIds: string[]) => void }) {
   return (
-    <ModalOverlay isOpen={props.isOpen} onOpenChange={(open) => !open && props.onClose()} isDismissable className={styles.overlay}>
+    <ModalOverlay isOpen={props.isOpen} onOpenChange={(open) => !open && props.onClose()} isDismissable className={styles.overlay} data-modal>
       <Modal className={styles.modal}>
         <Dialog className={styles.dialog} aria-label={`Paste into ${props.layer.name}`}>
           <PasteFlow {...props} />
@@ -65,10 +65,10 @@ function PasteFlow({ layer, onClose, onAdded }: { layer: Layer; onClose: () => v
   }, [step])
 
   // The first match, without choices, finds the unknown words. Choices start from it.
-  const first = useMemo(() => matchNames(project, layer.id, names, {}, known), [project, layer.id, names, known])
+  const first = useMemo(() => matchNames(project, layer.id, names, {}, known, json), [project, layer.id, names, known, json])
   const words = useMemo(() => pastedWords(first), [first])
   const [choices, setChoices] = useState<WordChoices>({})
-  const matches = useMemo(() => matchNames(project, layer.id, names, choices, known), [project, layer.id, names, choices, known])
+  const matches = useMemo(() => matchNames(project, layer.id, names, choices, known, json), [project, layer.id, names, choices, known, json])
   /** A token this tool exported from another layer: left out unless ticked. */
   const otherLayer = (i: number) => {
     const from = jsonTokens[i]?.tool?.layer

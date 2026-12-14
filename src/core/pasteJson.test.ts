@@ -30,12 +30,21 @@ function paste(project: Project, layerId: string, json: unknown, only?: (t: Json
   const tokens = only ? read.tokens.filter(only) : read.tokens
   const names = jsonNames(tokens)
   const known = jsonKnownColumns(project, tokens)
-  const choices = defaultChoices(pastedWords(matchNames(project, layerId, names, {}, known)))
-  const matches = matchNames(project, layerId, names, choices, known)
+  const choices = defaultChoices(pastedWords(matchNames(project, layerId, names, {}, known, true)))
+  const matches = matchNames(project, layerId, names, choices, known, true)
   const r = applyJsonPaste(project, layerId, matches.map((match, i) => ({ match, token: tokens[i]! })), ids)
   return { ...r, read, analysis: analyze(r.project) }
 }
 const byName = (r: ReturnType<typeof paste>, name: string) => [...r.analysis.tokens.values()].find((t) => t.name === name)!.token
+
+describe('pasting tokens that differ only in case', () => {
+  it('keeps both, each with its own spelling, since each has its own value', () => {
+    const json = { color: { $type: 'color', fill: { Quaternary: { $value: '#ff0000' }, quaternary: { $value: '#00ff00' } } } }
+    const r = paste(makeProject(), 'semantic', json)
+    expect(r.tokenIds).toHaveLength(2)
+    expect(r.tokenIds.map((id) => r.analysis.tokens.get(id)!.name)).toEqual(['color-fill-Quaternary', 'color-fill-quaternary'])
+  })
+})
 
 describe('reading token JSON', () => {
   it('reads nested tokens, inheriting $type from groups', () => {

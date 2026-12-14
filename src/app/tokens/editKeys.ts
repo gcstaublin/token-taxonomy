@@ -29,6 +29,9 @@ const isInteractive = (cell: Element) => isEditable(cell) || cell.querySelector(
 
 const TABBABLE = 'a[href], button, input, select, textarea, [tabindex]'
 
+// Safari before 17.4 has no checkVisibility; an element that isn't rendered has no offsetParent.
+const isVisible = (el: HTMLElement) => (typeof el.checkVisibility === 'function' ? el.checkVisibility() : el.offsetParent !== null)
+
 /**
  * Move focus to the first tab stop after the table (or the last one before it).
  * React Aria's own exit focuses the table's last control on the way out, which
@@ -38,7 +41,7 @@ function leaveGrid(from: HTMLElement, back: boolean): boolean {
   const grid = from.closest('[role=grid]')
   if (!grid) return false
   const stops = [...document.querySelectorAll<HTMLElement>(TABBABLE)].filter(
-    (el) => el.tabIndex >= 0 && !el.matches(':disabled') && !grid.contains(el) && el.checkVisibility(),
+    (el) => el.tabIndex >= 0 && !el.matches(':disabled') && !grid.contains(el) && isVisible(el),
   )
   const isAfter = (el: HTMLElement) => (grid.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
   const target = back ? stops.filter((el) => !isAfter(el)).at(-1) : stops.find(isAfter)
