@@ -470,6 +470,10 @@ describe('column groups', () => {
       const cols = join([c('a', 'N'), c('x', 'B'), c('h', 'N', true), c('y', 'B'), c('n')], 'n', 'N')
       expect(order(cols)).toBe('anxhy')
       expect(splitGroups(cols)).toEqual([])
+      // Being next to the hidden one isn't being next to the group.
+      expect(order(join([c('a', 'N'), c('x', 'B'), c('h', 'N', true), c('n')], 'n', 'N'))).toBe('anxh')
+      // With none shown, the hidden ones are the group.
+      expect(order(join([c('h', 'N', true), c('x', 'B'), c('n')], 'n', 'N'))).toBe('hnx')
     })
 
     it('lists each split group once, ignoring hidden columns', () => {

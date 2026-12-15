@@ -327,20 +327,22 @@ export function setLayerColumnGroup(p: Project, layerId: string, columnId: strin
     const { group: _old, ...rest } = cols[at]!
     const column: LayerColumn = group ? { ...rest, group } : rest
     const others = cols.filter((c) => c.columnId !== columnId)
-    const members = others.filter((c) => c.group === group)
-    if (!group || members.length === 0 || touchesGroup(cols, at, group)) return cols.map((c, i) => (i === at ? column : c))
-    // A hidden column can sit anywhere without splitting its group, so follow the last one shown.
-    const last = members.filter((c) => !c.hidden).at(-1) ?? members.at(-1)!
+    // A hidden column can sit anywhere without splitting its group, so go by the ones shown, if any.
+    const all = others.filter((c) => c.group === group)
+    const shown = all.filter((c) => !c.hidden)
+    const members = shown.length > 0 ? shown : all
+    const last = members.at(-1)
+    if (!group || !last || isBeside(cols, at, members)) return cols.map((c, i) => (i === at ? column : c))
     others.splice(others.indexOf(last) + 1, 0, column)
     return others
   })
 }
 
-/** Whether the column at an index has one of the group's columns beside it, looking past hidden columns. */
-function touchesGroup(cols: LayerColumn[], at: number, group: string): boolean {
+/** Whether the column at an index has one of the members beside it, looking past hidden columns. */
+function isBeside(cols: LayerColumn[], at: number, members: LayerColumn[]): boolean {
   for (const step of [-1, 1]) {
     for (let i = at + step; cols[i]; i += step) {
-      if (cols[i]!.group === group) return true
+      if (members.includes(cols[i]!)) return true
       if (!cols[i]!.hidden) break
     }
   }
