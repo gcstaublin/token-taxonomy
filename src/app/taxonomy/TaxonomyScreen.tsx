@@ -21,8 +21,10 @@ import {
   removeTypeRule,
   removeWord,
   renameWord,
+  setLayerColumnGroup,
   setNamespace,
   setWordDescription,
+  splitGroups,
   TOKEN_TYPES,
   tokenName,
   updateColumn,
@@ -252,7 +254,7 @@ function LayerColumnRow({
           value={lc.group ?? ''}
           placeholder="—"
           className={styles.groupField}
-          onCommit={(group) => edit(group ? 'Set column group' : 'Clear column group', (p) => updateLayerColumn(p, layer.id, lc.columnId, { group }))}
+          onCommit={(group) => edit(group ? 'Set column group' : 'Clear column group', (p) => setLayerColumnGroup(p, layer.id, lc.columnId, group))}
         />
       </td>
       <td>
@@ -302,6 +304,7 @@ function LayerCard({ layer, index, confirm }: { layer: Layer; index: number; con
   const example = exampleName(project, layer)
   const unused = project.columns.filter((c) => !layer.columns.some((lc) => lc.columnId === c.id))
   const groups = columnGroups(layer.columns)
+  const split = splitGroups(layer.columns)
   const edit = (label: string, fn: (p: Project) => Project) => change(label, fn)
 
   // The column being dragged, if any. A ref as well as state: a keyboard drag asks
@@ -399,7 +402,14 @@ function LayerCard({ layer, index, confirm }: { layer: Layer; index: number; con
               })}
             </tbody>
           </table>
-          <p className={styles.groupHelp}>Neighbouring columns with the same group are labelled together above the token table's headings.</p>
+          {split.length > 0 && (
+            <p className={styles.splitGroup}>
+              {split.length === 1 ? 'Group' : 'Groups'} split by other columns: {split.join(', ')}. Move each group's columns next to each other.
+            </p>
+          )}
+          <p className={styles.groupHelp}>
+            Columns with the same group are labelled together above the token table's headings. Give a column an existing group and it moves to the end of that group.
+          </p>
           <p className={styles.groupHelp}>A required column can't be hidden, and a hidden column can't be required: hidden columns are left out of names and the token table, so a word couldn't be added there.</p>
         </>
       ) : (

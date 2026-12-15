@@ -299,7 +299,7 @@ export function removeLayerColumn(p: Project, layerId: string, columnId: string)
  * while the other is on is ignored; turning either off always works, which is
  * how a project saved with both is fixed.
  */
-export function updateLayerColumn(p: Project, layerId: string, columnId: string, change: { required?: boolean; hidden?: boolean; group?: string }): Project {
+export function updateLayerColumn(p: Project, layerId: string, columnId: string, change: { required?: boolean; hidden?: boolean }): Project {
   return mapLayerColumns(p, layerId, (cols) =>
     cols.map((c) => {
       if (c.columnId !== columnId) return c
@@ -309,11 +309,42 @@ export function updateLayerColumn(p: Project, layerId: string, columnId: string,
         if (c.hidden) next.required = false // was hidden: refuse Required
         else next.hidden = false // was required, or both asked at once: Required wins
       }
-      if (!next.group?.trim()) delete next.group
-      else next.group = next.group.trim()
       return next
     }),
   )
+}
+
+/**
+ * Put a layer column in a group, or take it out with an empty name. A group is
+ * one run of columns, so a column joining an existing group moves to the end of
+ * it, unless it's already next to it.
+ */
+export function setLayerColumnGroup(p: Project, layerId: string, columnId: string, name: string): Project {
+  const group = name.trim()
+  return mapLayerColumns(p, layerId, (cols) => {
+    const at = cols.findIndex((c) => c.columnId === columnId)
+    if (at < 0) return cols
+    const { group: _old, ...rest } = cols[at]!
+    const column: LayerColumn = group ? { ...rest, group } : rest
+    const others = cols.filter((c) => c.columnId !== columnId)
+    const members = others.filter((c) => c.group === group)
+    if (!group || members.length === 0 || touchesGroup(cols, at, group)) return cols.map((c, i) => (i === at ? column : c))
+    // A hidden column can sit anywhere without splitting its group, so follow the last one shown.
+    const last = members.filter((c) => !c.hidden).at(-1) ?? members.at(-1)!
+    others.splice(others.indexOf(last) + 1, 0, column)
+    return others
+  })
+}
+
+/** Whether the column at an index has one of the group's columns beside it, looking past hidden columns. */
+function touchesGroup(cols: LayerColumn[], at: number, group: string): boolean {
+  for (const step of [-1, 1]) {
+    for (let i = at + step; cols[i]; i += step) {
+      if (cols[i]!.group === group) return true
+      if (!cols[i]!.hidden) break
+    }
+  }
+  return false
 }
 
 export type ColumnGroupInfo = {
@@ -336,6 +367,22 @@ export function columnGroups(columns: LayerColumn[]): ColumnGroupInfo[] {
     prev = c
     return { group: c.group, startsGroup }
   })
+}
+
+/** Groups whose columns have others between them, so they show as more than one band. Always a mistake. */
+export function splitGroups(columns: LayerColumn[]): string[] {
+  const seen = new Set<string>()
+  const split = new Set<string>()
+  let prev: string | undefined
+  for (const { group, hidden } of columns) {
+    if (hidden) continue
+    if (group && group !== prev) {
+      if (seen.has(group)) split.add(group)
+      seen.add(group)
+    }
+    prev = group
+  }
+  return [...split]
 }
 
 export function moveLayerColumn(p: Project, layerId: string, columnId: string, delta: -1 | 1): Project {

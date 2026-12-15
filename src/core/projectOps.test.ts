@@ -31,7 +31,9 @@ import {
   resolveType,
   serializeProject,
   setCellText,
+  setLayerColumnGroup,
   setNamespace,
+  splitGroups,
   tokenName,
   undo,
   undoLabel,
@@ -145,7 +147,7 @@ describe('columns and layers', () => {
     expect(col(updateLayerColumn(p, 'semantic', 'category', { hidden: false }))).toMatchObject({ required: true, hidden: false })
     expect(col(updateLayerColumn(p, 'semantic', 'category', { required: false }))).toMatchObject({ required: false, hidden: true })
     // Changing something else leaves both as they are.
-    expect(col(updateLayerColumn(p, 'semantic', 'category', { group: 'g' }))).toMatchObject({ required: true, hidden: true, group: 'g' })
+    expect(col(setLayerColumnGroup(p, 'semantic', 'category', 'g'))).toMatchObject({ required: true, hidden: true, group: 'g' })
   })
 
   it('copies a layer right after its source', () => {
@@ -405,9 +407,9 @@ describe('history', () => {
 
 describe('column groups', () => {
   it('stores a trimmed group name and drops an empty one', () => {
-    const p = updateLayerColumn(makeProject(), 'semantic', 'property', { group: '  Subject ' })
+    const p = setLayerColumnGroup(makeProject(), 'semantic', 'property', '  Subject ')
     expect(p.layers.find((l) => l.id === 'semantic')!.columns.find((c) => c.columnId === 'property')!.group).toBe('Subject')
-    const cleared = updateLayerColumn(p, 'semantic', 'property', { group: ' ' })
+    const cleared = setLayerColumnGroup(p, 'semantic', 'property', ' ')
     expect('group' in cleared.layers.find((l) => l.id === 'semantic')!.columns.find((c) => c.columnId === 'property')!).toBe(false)
   })
 
@@ -439,8 +441,46 @@ describe('column groups', () => {
     expect(columnGroups([{ ...cols[1]! }, { ...cols[0]! }]).map((g) => g.startsGroup)).toEqual([false, false])
   })
 
+  describe('joining a group', () => {
+    type Col = { columnId: string; required: boolean; hidden: boolean; group?: string }
+    const c = (columnId: string, group?: string, hidden = false): Col => ({ columnId, required: false, hidden, ...(group ? { group } : {}) })
+    const join = (cols: Col[], columnId: string, group: string) => {
+      const p = makeProject()
+      const layers = p.layers.map((l) => (l.id === 'semantic' ? { ...l, columns: cols } : l))
+      return setLayerColumnGroup({ ...p, layers }, 'semantic', columnId, group).layers.find((l) => l.id === 'semantic')!.columns
+    }
+    const order = (cols: Col[]) => cols.map((x) => x.columnId).join('')
+
+    it('moves the column to the end of the group, from either side', () => {
+      const after = join([c('a', 'N'), c('b', 'N'), c('x', 'B'), c('n')], 'n', 'N')
+      expect(order(after)).toBe('abnx')
+      expect(after[2]!.group).toBe('N')
+      expect(splitGroups(after)).toEqual([])
+      expect(order(join([c('n'), c('x', 'B'), c('a', 'N'), c('b', 'N')], 'n', 'N'))).toBe('xabn')
+    })
+
+    it('stays put when it is already next to the group, or the group is new', () => {
+      expect(order(join([c('n'), c('a', 'N'), c('b', 'N')], 'n', 'N'))).toBe('nab')
+      expect(order(join([c('n'), c('h', 'B', true), c('a', 'N')], 'n', 'N'))).toBe('nha')
+      expect(order(join([c('a', 'N'), c('x', 'B'), c('n')], 'n', 'New'))).toBe('axn')
+      expect(order(join([c('a', 'N'), c('n', 'N'), c('b', 'N')], 'n', ''))).toBe('anb')
+    })
+
+    it('follows the last column shown, not a hidden one further on', () => {
+      const cols = join([c('a', 'N'), c('x', 'B'), c('h', 'N', true), c('y', 'B'), c('n')], 'n', 'N')
+      expect(order(cols)).toBe('anxhy')
+      expect(splitGroups(cols)).toEqual([])
+    })
+
+    it('lists each split group once, ignoring hidden columns', () => {
+      expect(splitGroups([c('a', 'N'), c('x'), c('b', 'N'), c('y', 'B'), c('d', 'N'), c('z', 'B')])).toEqual(['N', 'B'])
+      expect(splitGroups([c('a', 'N'), c('x', 'B', true), c('b', 'N')])).toEqual([])
+      expect(splitGroups([c('a'), c('x', 'B'), c('b')])).toEqual([])
+    })
+  })
+
   it('survives a save and reopen', () => {
-    const p = updateLayerColumn(makeProject(), 'base', 'ramp', { group: 'Subject' })
+    const p = setLayerColumnGroup(makeProject(), 'base', 'ramp', 'Subject')
     const back = parseProject(serializeProject(p))
     expect(back.ok && back.project.layers[0]!.columns[1]!.group).toBe('Subject')
   })
