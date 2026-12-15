@@ -103,6 +103,7 @@ export function ExportScreen() {
           <Button
             variant="primary"
             isDisabled={!result.ok}
+            aria-label={`Download ${fileName}`}
             onPress={() => {
               downloadText(fileName, json)
               recordExport(`Downloaded ${fileName}`)

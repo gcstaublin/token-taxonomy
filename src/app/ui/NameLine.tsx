@@ -16,7 +16,7 @@ export function NameLine({ parts, label, className }: { parts: NamePart[]; label
     <ol className={[styles.line, className].filter(Boolean).join(' ')} aria-label={label}>
       {parts.map((p, i) => (
         <li key={i} className={[styles.block, !p.word && styles.empty].filter(Boolean).join(' ')}>
-          <span className={styles.word}>{p.word ?? '​'}</span>
+          <span className={styles.word}>{p.word || '​'}</span>
           <span className={styles.column}>
             {p.column}
             {p.flagged && (

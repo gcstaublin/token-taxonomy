@@ -504,7 +504,7 @@ function TokenTable(props: {
                 })}
                 <Cell className={cls(styles.td, styles.nameCell, banded && styles.split)} textValue={a?.name}>
                   <span className={token.deprecated ? styles.deprecated : undefined} title={typeof token.deprecated === 'string' ? `Deprecated: ${token.deprecated}` : undefined}>
-                    {a?.name ? <TokenName name={a.name} /> : <span className={styles.faint}>—</span>}
+                    {a?.name ? <TokenName path={a.path} /> : <span className={styles.faint}>—</span>}
                   </span>
                 </Cell>
                 <Cell className={styles.td}>
@@ -680,11 +680,11 @@ function TypeSelect(props: { token: Token; suggested?: TokenType; conflict?: Tok
 }
 
 /** A token name with its separators dimmed, so the words that build it stand out. */
-function TokenName({ name }: { name: string }) {
-  const parts = name.split(NAME_SEPARATOR)
+/** A name set from the words that built it, so a word like "on-primary" stays whole. */
+function TokenName({ path }: { path: string[] }) {
   return (
     <>
-      {parts.map((part, i) => (
+      {path.map((part, i) => (
         <span key={i}>
           {i > 0 && <span className={styles.sep}>{NAME_SEPARATOR}</span>}
           {part}
