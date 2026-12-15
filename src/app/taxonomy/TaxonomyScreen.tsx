@@ -51,6 +51,25 @@ export function TaxonomyScreen() {
 
   return (
     <div className={styles.screen}>
+      {/* First, so a shared prefix isn't typed into layer names or columns before this is found. */}
+      <section className={styles.section} aria-labelledby="namespace-heading">
+        <div className={styles.sectionHead}>
+          <h2 id="namespace-heading">Namespace</h2>
+          <p className={styles.help}>
+            An optional prefix, such as <code>ds</code>, that starts every name in every layer. Set it here once, and leave it out of layer names and columns.
+          </p>
+        </div>
+        <InlineText
+          label="Namespace"
+          code
+          placeholder="none"
+          className={styles.namespace}
+          value={project.namespace ?? ''}
+          validate={(v) => (/[{}.\s]|^\$/.test(v) ? "Can't contain spaces, {, } or ., or start with $" : undefined)}
+          onCommit={(v) => change(v ? 'Set namespace' : 'Clear namespace', (p) => setNamespace(p, v))}
+        />
+      </section>
+
       <section className={styles.section} aria-labelledby="layers-heading">
         <div className={styles.sectionHead}>
           <h2 id="layers-heading">Layers</h2>
@@ -97,24 +116,6 @@ export function TaxonomyScreen() {
           </p>
         </div>
         <TypeRules />
-      </section>
-
-      <section className={styles.section} aria-labelledby="settings-heading">
-        <div className={styles.sectionHead}>
-          <h2 id="settings-heading">Settings</h2>
-        </div>
-        <div className={styles.setting}>
-          <InlineText
-            label="Namespace"
-            showLabel
-            code
-            placeholder="none"
-            value={project.namespace ?? ''}
-            validate={(v) => (/[{}.\s]|^\$/.test(v) ? "Can't contain spaces, {, } or ., or start with $" : undefined)}
-            onCommit={(v) => change(v ? 'Set namespace' : 'Clear namespace', (p) => setNamespace(p, v))}
-          />
-          <p className={styles.help}>Optional, and added to the front of every name. Often left blank and added later by a tool such as Style Dictionary.</p>
-        </div>
       </section>
       {confirmDialog}
     </div>

@@ -70,7 +70,9 @@
 .ruleWord { color: var(--color-text-faint); font-size: var(--font-size-sm); }
 .ruleDelete { margin-left: auto; }
 
-.setting { display: flex; flex-direction: column; gap: var(--space-1); max-width: 420px; }
+/* Looks like a field at rest, since its heading is the only label. */
+.namespace { max-width: 420px; }
+.namespace input { border-color: var(--color-border-default); background: var(--color-bg-subtle); }
 .srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* A rule above the first column of each group, matching the band over the token table. */
