@@ -77,7 +77,7 @@ export function TaxonomyScreen() {
           <h2 id="layers-heading">Layers</h2>
           <p className={styles.help}>Each layer picks columns from the shared pool below, in the order they appear in its names.</p>
         </div>
-        <div className={styles.cards}>
+        <div className={`${styles.cards} ${styles.layerCards}`}>
           {project.layers.map((layer, i) => (
             <LayerCard key={layer.id} layer={layer} index={i} confirm={confirm} />
           ))}
@@ -163,6 +163,12 @@ function exampleName(project: Project, layer: Layer): { text: string; fromToken:
   return { text: parts.join(NAME_SEPARATOR), fromToken: false }
 }
 
+/** Why a column can't have this name, if it can't. */
+function columnNameError(project: Project, columnId: string, name: string): string | undefined {
+  if (!name) return 'Give the column a name'
+  return project.columns.some((c) => c.id !== columnId && c.label === name) ? 'Another column has that name' : undefined
+}
+
 type DraggedColumn = { columnId: string; index: number; label: string } | undefined
 
 /** Only rows of the same layer take a dragged column; browsers won't paste this type into text fields. */
@@ -172,7 +178,7 @@ const LAYER_COLUMN_DRAG_TYPE = 'application/x-token-taxonomy-layer-column'
  * A row of a layer's column table. Drag its grip onto another row and the column
  * takes that row's place, in one step. With the keyboard: focus the grip, press
  * Enter, Tab to a row, and press Enter. Only the grip is draggable, so text in
- * the group field can still be selected with the mouse, and Tab still moves
+ * the name and group fields can still be selected with the mouse, and Tab still moves
  * through every control.
  */
 function LayerColumnRow({
@@ -196,6 +202,9 @@ function LayerColumnRow({
   setDragging: (d: DraggedColumn) => void
   edit: (label: string, fn: (p: Project) => Project) => void
 }) {
+  const { project } = useProject()
+  const inPool = project.columns.some((c) => c.id === lc.columnId)
+  const alsoIn = layersUsingColumn(project, lc.columnId).filter((l) => l.id !== layer.id)
   const rowRef = useRef<HTMLTableRowElement>(null)
   const { dragProps, isDragging } = useDrag({
     getItems: () => [{ [LAYER_COLUMN_DRAG_TYPE]: lc.columnId }],
@@ -247,7 +256,21 @@ function LayerColumnRow({
           <GripIcon />
         </span>
       </td>
-      <td>{label}</td>
+      <td>
+        {inPool ? (
+          <InlineText
+            label={`${label} name`}
+            value={label}
+            title={label}
+            className={styles.columnName}
+            hint={alsoIn.length ? `Also renames it in the ${new Intl.ListFormat('en').format(alsoIn.map((l) => l.name))} layer${alsoIn.length === 1 ? '' : 's'}.` : undefined}
+            validate={(v) => columnNameError(project, lc.columnId, v)}
+            onCommit={(v) => edit('Rename column', (p) => updateColumn(p, lc.columnId, { label: v }))}
+          />
+        ) : (
+          label
+        )}
+      </td>
       <td>
         <InlineText
           label={`${label} group`}
@@ -470,7 +493,7 @@ function ColumnCard({ column, index, confirm }: { column: Column; index: number;
           label="Column name"
           value={column.label}
           className={styles.cardTitle}
-          validate={(v) => (!v ? 'Give the column a name' : project.columns.some((c) => c.id !== column.id && c.label === v) ? 'Another column has that name' : undefined)}
+          validate={(v) => columnNameError(project, column.id, v)}
           onCommit={(label) => change('Rename column', (p) => updateColumn(p, column.id, { label }))}
         />
         <span className={styles.muted}>{usedBy.length ? `in ${usedBy.map((l) => l.name).join(', ')}` : 'not in any layer'}</span>

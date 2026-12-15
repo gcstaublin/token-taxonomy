@@ -32,7 +32,7 @@
 .danger[data-hovered] { border-color: var(--color-border-block); color: var(--color-text-block); background: var(--color-bg-block); }
 .small { padding: 0 var(--space-3); font-size: var(--font-size-sm); min-height: 26px; }
 
-.inline { display: inline-flex; flex-direction: column; min-width: 0; }
+.inline { display: inline-flex; flex-direction: column; min-width: 0; position: relative; }
 .label { font-size: var(--font-size-sm); color: var(--color-text-muted); margin-bottom: var(--space-2); }
 .input {
   font: inherit;
@@ -53,6 +53,14 @@
 .add { border-color: var(--color-border-default); }
 .code { font-family: var(--font-family-code); font-size: var(--font-size-sm); }
 .error { color: var(--color-text-block); font-size: var(--font-size-sm); }
+/* Floats over what's below, so nothing moves (and no click misses) as the field gains and loses focus. */
+.hint { display: none; }
+.inline:focus-within:not([data-invalid]) .hint {
+  display: block; position: absolute; top: calc(100% + var(--space-1)); left: 0; z-index: 1;
+  width: max-content; max-width: 32ch; padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border-strong); background: var(--color-bg-raised);
+  color: var(--color-text-muted); font-size: var(--font-size-sm); pointer-events: none;
+}
 
 .select { display: inline-flex; flex-direction: column; }
 .selectButton { display: inline-flex; align-items: center; justify-content: space-between; gap: var(--space-3); cursor: pointer; border-color: var(--color-border-control); }
