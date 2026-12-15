@@ -70,7 +70,8 @@ export function NameBar(props: { project: Project; layer: Layer; analysis: Analy
   if (layer.includeInName && layer.name) parts.push({ word: layer.name, column: 'layer' })
   for (const lc of columns) {
     const cell = token.cells[lc.columnId]
-    if (!cell) continue
+    // A blank unknown word isn't part of the name, as in unknownWords.
+    if (!cell || ('unknown' in cell && !cell.unknown.trim())) continue
     const column = index.columns.get(lc.columnId)
     const word = 'unknown' in cell ? cell.unknown : column?.words.find((w) => w.id === cell.wordId)?.text
     parts.push({ word, column: column?.label ?? lc.columnId, flagged: 'unknown' in cell })
@@ -117,11 +118,18 @@ export function NameBar(props: { project: Project; layer: Layer; analysis: Analy
   )
 }
 
-/** Focus a token's cell in the table, or its first cell if that column isn't shown. */
-function focusCell(tokenId: string, columnId: string) {
+/**
+ * Focus a token's cell in the table, or its first cell if that column isn't
+ * shown, once the popover has gone. While a popover is open the
+ * page behind it is inert, so this waits for that, a frame at a time: the
+ * popover stays open a moment longer when its Resolve button stays (some
+ * words are left).
+ */
+function focusCell(tokenId: string, columnId: string, framesLeft = 30) {
   requestAnimationFrame(() => {
     const row = document.querySelector(`[data-token-id="${CSS.escape(tokenId)}"]`)
     const cell = row?.querySelector<HTMLElement>(`[data-column-id="${CSS.escape(columnId)}"]`) ?? row?.querySelector<HTMLElement>('[role="gridcell"]')
+    if (cell?.closest('[inert]') && framesLeft > 0) return focusCell(tokenId, columnId, framesLeft - 1)
     cell?.focus()
   })
 }
@@ -187,11 +195,12 @@ function ResolveList(props: { project: Project; layer: Layer; unknown: Unknown[]
       return next
     })
     props.close()
-    // The Resolve button goes away once the words are fixed, so focus would
-    // fall to the page. Put it back on the row, in the first word's cell.
-    const first = unknown[0]!
+    // The popover closes, and with every word fixed its Resolve button goes
+    // too, so focus would fall to the page. Put it back on the row, in the cell
+    // of the first word that was resolved (a move's lands in its new column).
+    const first = unknown.find((u) => ready(u, choiceFor(u))) ?? unknown[0]!
     const c = choiceFor(first)
-    focusCell(props.tokenId, c.kind === 'move' && c.columnId ? c.columnId : first.columnId)
+    focusCell(props.tokenId, c.kind === 'move' && c.columnId && ready(first, c) ? c.columnId : first.columnId)
   }
 
   const summary = (u: Unknown, c: Choice) => {
