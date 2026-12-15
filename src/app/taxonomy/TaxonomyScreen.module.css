@@ -2,6 +2,9 @@
 .section { display: flex; flex-direction: column; gap: var(--space-5); }
 .sectionHead h2 { font-size: var(--font-size-xl); }
 .help { color: var(--color-text-muted); margin: var(--space-2) 0 0; max-width: 70ch; }
+.cardTitle input:not(:focus), .columnName input:not(:focus), .groupField input:not(:focus), .wordText input:not(:focus) {
+  text-decoration: underline dotted var(--color-text-faint); text-underline-offset: 4px;
+}
 .muted { color: var(--color-text-muted); }
 .flag { color: var(--color-text-flag); font-size: var(--font-size-sm); }
 
@@ -33,7 +36,9 @@
 .layerColumns th:nth-child(2) { white-space: normal; }
 .layerColumns td { padding: var(--space-1) var(--space-2); border-top: 1px solid var(--color-border-subtle); }
 .layerColumns tbody tr:hover td { background: var(--color-bg-raised); }
+.columnName input { field-sizing: content; min-width: 6ch; max-width: 18ch; }
 .hiddenColumn td:nth-child(2) { color: var(--color-text-faint); text-decoration: line-through; }
+.hiddenColumn .columnName input:not(:focus) { text-decoration: line-through; }
 /* Drag a column by its grip onto another row to take that row's place. */
 .layerColumns th.dragColumn, .layerColumns td.dragColumn { width: 1px; padding-right: 0; }
 .drag { color: var(--color-text-ghost); cursor: grab; padding: var(--space-1); display: inline-flex; border-radius: var(--radius-sm); }

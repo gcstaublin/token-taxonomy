@@ -19,6 +19,7 @@ import {
   Popover,
   Select as AriaSelect,
   SelectValue,
+  Text,
   TextField,
   type ButtonProps,
   type Key,
@@ -58,6 +59,8 @@ export function InlineText(props: {
   code?: boolean
   autoFocus?: boolean
   title?: string
+  /** A note shown under the field while it's being edited, such as what else the change affects. */
+  hint?: string
 }) {
   const [draft, setDraft] = useState<string | null>(null)
   const text = draft ?? props.value
@@ -86,6 +89,11 @@ export function InlineText(props: {
           if (e.key === 'Escape') setDraft(null)
         }}
       />
+      {props.hint && (
+        <Text slot="description" className={styles.hint}>
+          {props.hint}
+        </Text>
+      )}
       {error && <span className={styles.error}>{error}</span>}
     </TextField>
   )
