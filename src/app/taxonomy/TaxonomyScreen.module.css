@@ -80,4 +80,5 @@
 /* The group field takes whatever width the row has left, so the table never outgrows the card. */
 .groupField { min-width: 0; width: 100%; }
 .groupField input { width: 100%; min-width: 9ch; }
+.splitGroup { color: var(--color-text-flag); font-size: var(--font-size-sm); margin: var(--space-2) 0 0; }
 .groupHelp { color: var(--color-text-faint); font-size: var(--font-size-sm); margin: var(--space-2) 0 0; }
