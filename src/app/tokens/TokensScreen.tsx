@@ -679,8 +679,10 @@ function TypeSelect(props: { token: Token; suggested?: TokenType; conflict?: Tok
   )
 }
 
-/** A token name with its separators dimmed, so the words that build it stand out. */
-/** A name set from the words that built it, so a word like "on-primary" stays whole. */
+/**
+ * A token name with its separators dimmed, so the words that build it stand
+ * out. Set from those words, so one like "on-primary" stays whole.
+ */
 function TokenName({ path }: { path: string[] }) {
   return (
     <>

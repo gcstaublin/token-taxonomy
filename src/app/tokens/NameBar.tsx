@@ -118,9 +118,9 @@ export function NameBar(props: { project: Project; layer: Layer; analysis: Analy
   )
 }
 
-/** Focus a token's cell in the table, or its first cell if that column isn't shown. */
 /**
- * Focus a token's cell once the popover has gone. While a popover is open the
+ * Focus a token's cell in the table, or its first cell if that column isn't
+ * shown, once the popover has gone. While a popover is open the
  * page behind it is inert, so this waits for that, a frame at a time: the
  * popover stays open a moment longer when its Resolve button stays (some
  * words are left).
@@ -195,9 +195,9 @@ function ResolveList(props: { project: Project; layer: Layer; unknown: Unknown[]
       return next
     })
     props.close()
-    // The Resolve button goes away once the words are fixed, so focus would
-    // fall to the page. Put it back on the row, in the cell of the first word
-    // that was resolved (a move's lands in its new column).
+    // The popover closes, and with every word fixed its Resolve button goes
+    // too, so focus would fall to the page. Put it back on the row, in the cell
+    // of the first word that was resolved (a move's lands in its new column).
     const first = unknown.find((u) => ready(u, choiceFor(u))) ?? unknown[0]!
     const c = choiceFor(first)
     focusCell(props.tokenId, c.kind === 'move' && c.columnId && ready(first, c) ? c.columnId : first.columnId)
