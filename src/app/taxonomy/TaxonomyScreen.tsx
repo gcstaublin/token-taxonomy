@@ -77,7 +77,7 @@ export function TaxonomyScreen() {
           <h2 id="layers-heading">Layers</h2>
           <p className={styles.help}>Each layer picks columns from the shared pool below, in the order they appear in its names.</p>
         </div>
-        <div className={styles.cards}>
+        <div className={`${styles.cards} ${styles.layerCards}`}>
           {project.layers.map((layer, i) => (
             <LayerCard key={layer.id} layer={layer} index={i} confirm={confirm} />
           ))}

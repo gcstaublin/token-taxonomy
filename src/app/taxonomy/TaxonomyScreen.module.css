@@ -9,6 +9,8 @@
 .flag { color: var(--color-text-flag); font-size: var(--font-size-sm); }
 
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(440px, 100%), 1fr)); gap: var(--space-4); }
+/* Wider than column cards, to fit a layer's column table. */
+.layerCards { grid-template-columns: repeat(auto-fill, minmax(min(520px, 100%), 1fr)); }
 .card {
   border: 1px solid var(--color-border-default);
   background: var(--color-bg-subtle);
@@ -36,6 +38,7 @@
 .layerColumns th:nth-child(2) { white-space: normal; }
 .layerColumns td { padding: var(--space-1) var(--space-2); border-top: 1px solid var(--color-border-subtle); }
 .layerColumns tbody tr:hover td { background: var(--color-bg-raised); }
+/* As wide as the name, so similar names can be told apart. The longest still fits in the narrowest layer card. */
 .columnName input { field-sizing: content; min-width: 6ch; max-width: 18ch; }
 .hiddenColumn td:nth-child(2) { color: var(--color-text-faint); text-decoration: line-through; }
 .hiddenColumn .columnName input:not(:focus) { text-decoration: line-through; }
