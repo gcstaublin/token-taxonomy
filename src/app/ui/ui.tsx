@@ -82,8 +82,10 @@ export function InlineText(props: {
     placeholder: props.placeholder,
     title: error ?? props.title,
     onKeyDown: (e: KeyboardEvent) => {
-      // Enter that picks a suggestion from an input method isn't a commit.
-      if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+      // Keys an input method handles, such as Enter to pick a suggestion, aren't
+      // for the field. Safari ends the composition first, but marks them 229.
+      if (e.nativeEvent.isComposing || e.keyCode === 229) return
+      if (e.key === 'Enter') {
         if (props.multiline) e.preventDefault()
         finish()
       }
@@ -103,7 +105,7 @@ export function InlineText(props: {
       {props.showLabel && <Label className={styles.label}>{props.label}</Label>}
       {props.multiline ? (
         // The wrapper holds a hidden copy of the text, which sets the height.
-        <span className={styles.grow} data-text={text || props.placeholder}>
+        <span className={[styles.grow, props.code && styles.code].filter(Boolean).join(' ')} data-text={text || props.placeholder}>
           <TextArea rows={1} {...field} />
         </span>
       ) : (
