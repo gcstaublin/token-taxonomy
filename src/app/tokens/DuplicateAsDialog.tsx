@@ -4,7 +4,7 @@
 
 import { useMemo, useState } from 'react'
 import { Input, Label, Radio, RadioGroup, TextField } from 'react-aria-components'
-import { analyze, cellText, duplicateTokensAs, indexProject, referencedIds, type DuplicateAs, type Layer, type Project } from '../../core'
+import { analyze, cellText, duplicateTokensAs, indexProject, referencedIds, wordsForLayer, type DuplicateAs, type Layer, type Project } from '../../core'
 import { Button, ModalDialog, Select } from '../ui/ui'
 import uiStyles from '../ui/ui.module.css'
 import styles from './DuplicateAsDialog.module.css'
@@ -64,7 +64,9 @@ export function DuplicateAsDialog(props: {
   const current = [...new Set(tokens.map((t) => cellText(t.cells[columnId], index)).filter((x): x is string => !!x))]
   const words = parseWords(text)
   const unknown = column ? words.filter((w) => !column.words.some((x) => x.text === w)) : []
-  const suggestions = column ? column.words.map((w) => w.text).filter((w) => !current.includes(w) && !words.includes(w)) : []
+  const suggestions = wordsForLayer(column, layer.id).map((w) => w.text).filter((w) => !current.includes(w) && !words.includes(w))
+  /** Words the column has, but limited to other layers. */
+  const misplaced = column ? words.filter((w) => !unknown.includes(w) && !wordsForLayer(column, layer.id).some((x) => x.text === w)) : []
 
   // TokensScreen builds tokenIds afresh each time it renders, so the memo is
   // keyed on the ids as one string: otherwise any render of the screen behind
@@ -178,6 +180,12 @@ export function DuplicateAsDialog(props: {
                 <p className={styles.hint}>
                   {unknown.map((w) => `"${w}"`).join(', ')} {unknown.length === 1 ? "isn't a word" : "aren't words"} in {column.label} yet, so the copies will be flagged until{' '}
                   {unknown.length === 1 ? "it's" : "they're"} added.
+                </p>
+              )}
+              {misplaced.length > 0 && column && (
+                <p className={styles.hint}>
+                  {misplaced.map((w) => `"${w}"`).join(', ')} {misplaced.length === 1 ? "isn't a" : "aren't"} {column.label} {misplaced.length === 1 ? 'word' : 'words'} for {layer.name}, so the copies will be
+                  flagged until {misplaced.length === 1 ? "it's" : "they're"} allowed there.
                 </p>
               )}
             </>

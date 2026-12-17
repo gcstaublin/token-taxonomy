@@ -8,7 +8,7 @@
 // every name that uses it.
 
 import { addWord, findWord, makeId, type IdMaker } from './projectOps'
-import { indexProject, tokenName } from './naming'
+import { indexProject, tokenName, wordAllowedIn } from './naming'
 import { NAME_SEPARATOR, type Cell, type Layer, type Project, type Token } from './types'
 
 // ---------- reading the pasted text ----------
@@ -150,10 +150,11 @@ export type NameMatch = {
   duplicate: boolean
 }
 
-type Entry = { text: string; kind: MatchedCell['kind']; wordId?: string }
+type Entry = { text: string; kind: MatchedCell['kind']; wordId?: string; /** Limited to other layers. */ misplaced?: boolean }
 
 const KNOWN = 10 // per word part matched to a known word
 const LONGER = 1 // per extra part in one known word, so the longest match wins
+const MISPLACED = -2 // a known word limited to other layers, so a column that allows it wins
 const UNKNOWN = -1 // a word the column doesn't have
 const DROP = -20 // a word with nowhere to go
 
@@ -174,7 +175,7 @@ export function matchNames(
   const layer = project.layers.find((l) => l.id === layerId)
   if (!layer) return []
   const columns = layer.columns.filter((lc) => !lc.hidden).map((lc) => lc.columnId)
-  const lexicon = buildLexicon(project, columns, choices)
+  const lexicon = buildLexicon(project, layerId, columns, choices)
   const prefix = namePrefix(project, layer)
   const index = indexProject(project)
   const existing = new Set(project.tokens.map((t) => tokenName(project, t, index)))
@@ -210,11 +211,11 @@ export function matchNames(
 }
 
 /** Per column, the words it knows (by lower-case text), including words settled by a choice. */
-function buildLexicon(project: Project, columns: string[], choices: WordChoices): Map<string, Map<string, Entry>> {
+function buildLexicon(project: Project, layerId: string, columns: string[], choices: WordChoices): Map<string, Map<string, Entry>> {
   const lexicon = new Map<string, Map<string, Entry>>()
   for (const columnId of columns) {
     const words = new Map<string, Entry>()
-    for (const w of project.columns.find((c) => c.id === columnId)?.words ?? []) words.set(wordKey(w.text), { text: w.text, kind: 'word', wordId: w.id })
+    for (const w of project.columns.find((c) => c.id === columnId)?.words ?? []) words.set(wordKey(w.text), { text: w.text, kind: 'word', wordId: w.id, misplaced: !wordAllowedIn(w, layerId) })
     lexicon.set(columnId, words)
   }
   for (const [key, choice] of Object.entries(choices)) {
@@ -269,7 +270,7 @@ function align(parts: string[], columns: string[], lexicon: Map<string, Map<stri
         // Longest known word first, so ties go to the longer word.
         for (let k = n; k > i; k--) {
           const entry = words.get(wordKey(parts.slice(i, k).join(NAME_SEPARATOR)))
-          if (entry) options.push({ score: KNOWN * (k - i) + LONGER * (k - i - 1) + best(k, j + 1).score, move: 'known', take: k - i, entry })
+          if (entry) options.push({ score: KNOWN * (k - i) + LONGER * (k - i - 1) + (entry.misplaced ? MISPLACED : 0) + best(k, j + 1).score, move: 'known', take: k - i, entry })
         }
         options.push({ score: UNKNOWN + best(i + 1, j + 1).score, move: 'unknown', take: 1 })
         options.push({ score: best(i, j + 1).score, move: 'skip', take: 0 })

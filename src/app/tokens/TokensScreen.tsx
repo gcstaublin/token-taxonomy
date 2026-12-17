@@ -39,6 +39,7 @@ import {
   setValue,
   TOKEN_TYPES,
   updateToken,
+  wordsForLayer,
   type Analysis,
   type DuplicateAs,
   type Column as TaxColumn,
@@ -53,7 +54,7 @@ import { Button, Checkbox, InlineText, MenuButton, ModalDialog, Select, useConfi
 import { EditableCell, TextEditor, type Suggestion } from './cells'
 import { onGridKeyDownCapture } from './editKeys'
 import { formatValue, parseValueText } from './valueText'
-import { NameBar } from './NameBar'
+import { AllowWordButton, NameBar } from './NameBar'
 import { CloseIcon, CopyIcon, GripIcon, MoreIcon, PasteIcon, PlusIcon } from '../ui/icons'
 import { DuplicateAsDialog } from './DuplicateAsDialog'
 import { keepShown, toggleRows } from './selection'
@@ -480,12 +481,12 @@ function TokenTable(props: {
                 {columns.map((c, i) => {
                   const cell = token.cells[c.columnId]
                   const text = cellText(cell, index) ?? ''
-                  const unknown = cell !== undefined && 'unknown' in cell
+                  const flagged = (cell !== undefined && 'unknown' in cell) || rowIssues.some((i) => i.code === 'word-not-in-layer' && i.columnId === c.columnId)
                   return (
                     <Cell key={c.columnId} className={cls(styles.td, groups[i]!.startsGroup && styles.groupEdge)} textValue={text} data-column-id={c.columnId}>
                       <EditableCell
                         label={c.column.label}
-                        display={<span className={unknown ? styles.unknown : undefined}>{text}</span>}
+                        display={<span className={flagged ? styles.unknown : undefined}>{text}</span>}
                         editor={(done, char, cancelled) => (
                           <TextEditor
                             label={c.column.label}
@@ -493,7 +494,7 @@ function TokenTable(props: {
                             committed={text}
                             done={done}
                             cancelled={cancelled}
-                            suggestions={() => c.column.words.map((w) => ({ id: w.id, text: w.text, hint: w.description }))}
+                            suggestions={() => wordsForLayer(c.column, token.layerId).map((w) => ({ id: w.id, text: w.text, hint: w.description }))}
                             help={c.column.help}
                             onCommit={(t) => change(`Edit ${c.column.label}`, (p) => setCellText(p, token.id, c.columnId, t))}
                           />
@@ -727,6 +728,7 @@ function IssuesButton({ token, issues }: { token: Token; issues: Issue[] }) {
               const cell = i.columnId ? token.cells[i.columnId] : undefined
               const unknownText = i.code === 'unknown-word' && cell && 'unknown' in cell ? cell.unknown : undefined
               const column = project.columns.find((c) => c.id === i.columnId)
+              const layer = project.layers.find((l) => l.id === token.layerId)
               return (
                 <li key={n}>
                   <span className={`sev ${i.severity === 'block' ? 'sev-block' : 'sev-flag'}`} aria-hidden />
@@ -739,7 +741,8 @@ function IssuesButton({ token, issues }: { token: Token; issues: Issue[] }) {
                           Add to {column.label}
                         </Button>
                       </>
-                    )}
+                    )}{' '}
+                    {layer && <AllowWordButton token={token} layer={layer} issue={i} />}
                   </span>
                 </li>
               )

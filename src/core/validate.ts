@@ -1,4 +1,4 @@
-import { cellText, indexProject, tokenPath, type ProjectIndex } from './naming'
+import { cellText, indexProject, tokenPath, wordAllowedIn, type ProjectIndex } from './naming'
 import { resolveType, type TypeResolution } from './typeRules'
 import { checkValue } from './values'
 import { placeholderInFile, referencedId, referencedIds, referencedPlaceholder } from './references'
@@ -21,6 +21,7 @@ export type Severity = 'flag' | 'block'
 
 export type IssueCode =
   | 'unknown-word'
+  | 'word-not-in-layer'
   | 'required-empty'
   | 'placeholder'
   | 'case-collision'
@@ -66,6 +67,7 @@ export type Analysis = {
 
 const SEVERITY: Record<IssueCode, Severity> = {
   'unknown-word': 'flag',
+  'word-not-in-layer': 'flag',
   'required-empty': 'flag',
   placeholder: 'flag',
   'case-collision': 'flag',
@@ -232,6 +234,14 @@ function checkCells(
       add('unknown-word', token.id, `"${cell.unknown}" isn't a ${label} word yet`, { columnId: lc.columnId })
     } else if (cell && 'wordId' in cell && !index.words.has(cell.wordId)) {
       add('unknown-word', token.id, `A ${label} word was removed from the taxonomy`, { columnId: lc.columnId })
+    } else if (cell && 'wordId' in cell) {
+      const { word } = index.words.get(cell.wordId)!
+      if (!wordAllowedIn(word, layer.id)) {
+        const allowed = [...index.layers.values()].filter((l) => wordAllowedIn(word, l.id)).map((l) => l.name)
+        add('word-not-in-layer', token.id, `${label} word "${word.text}" is limited to ${allowed.join(', ') || 'other layers'}`, {
+          columnId: lc.columnId,
+        })
+      }
     }
     if (lc.required && text === undefined) add('required-empty', token.id, `${label} is required`, { columnId: lc.columnId })
     // A word's text goes into the name as it is, so a blank one leaves an empty part.

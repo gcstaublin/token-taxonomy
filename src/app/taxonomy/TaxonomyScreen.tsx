@@ -24,6 +24,7 @@ import {
   setLayerColumnGroup,
   setNamespace,
   setWordDescription,
+  setWordLayers,
   splitGroups,
   TOKEN_TYPES,
   tokenName,
@@ -31,12 +32,15 @@ import {
   updateLayer,
   updateLayerColumn,
   updateTypeRule,
+  wordAllowedIn,
+  wordsForLayer,
   wordUsage,
   type Column,
   type Layer,
   type Project,
   type TokenType,
   type TypeRule,
+  type Word,
 } from '../../core'
 import { useProject } from '../store'
 import { useRef, useState, type DragEvent } from 'react'
@@ -94,7 +98,7 @@ export function TaxonomyScreen() {
         <div className={styles.sectionHead}>
           <h2 id="columns-heading">Columns and words</h2>
           <p className={styles.help}>
-            The shared pool. A word is defined once, and every layer using its column gets it. Renaming a word renames every token that uses it.
+            The shared pool. A word is defined once, and every layer using its column gets it, unless you limit the word to some layers. Renaming a word renames every token that uses it.
           </p>
         </div>
         <div className={styles.cards}>
@@ -148,7 +152,7 @@ function useTaxonomyChange(confirm: Confirm) {
   }
 }
 
-/** An example name for the layer: its first token if it has one, otherwise the first word of each column. */
+/** An example name for the layer: its first token if it has one, otherwise the first word of each column that the layer allows. */
 function exampleName(project: Project, layer: Layer): { text: string; fromToken: boolean } {
   const token = project.tokens.find((t) => t.layerId === layer.id && tokenName(project, t))
   if (token) return { text: tokenName(project, token), fromToken: true }
@@ -158,7 +162,7 @@ function exampleName(project: Project, layer: Layer): { text: string; fromToken:
   for (const lc of layer.columns) {
     if (lc.hidden) continue
     const col = project.columns.find((c) => c.id === lc.columnId)
-    if (col) parts.push(col.words[0]?.text ?? `{${col.label}}`)
+    if (col) parts.push(wordsForLayer(col, layer.id)[0]?.text ?? `{${col.label}}`)
   }
   return { text: parts.join(NAME_SEPARATOR), fromToken: false }
 }
@@ -470,6 +474,8 @@ function ColumnCard({ column, index, confirm }: { column: Column; index: number;
   const change = useTaxonomyChange(confirm)
   const usedBy = layersUsingColumn(project, column.id)
   const [describing, setDescribing] = useState<string>()
+  const [limiting, setLimiting] = useState<string>()
+  const limitedWord = column.words.find((w) => w.id === limiting)
   const describedWord = column.words.find((w) => w.id === describing)
 
   const deleteWord = async (wordId: string, text: string) => {
@@ -525,6 +531,7 @@ function ColumnCard({ column, index, confirm }: { column: Column; index: number;
       <ul className={styles.words} aria-label={`${column.label} words`}>
         {column.words.map((w, i) => {
           const uses = wordUsage(project, column.id, w.id)
+          const limitedTo = w.layerIds?.length ? project.layers.filter((l) => wordAllowedIn(w, l.id)).map((l) => l.name) : undefined
           return (
             <li key={w.id} className={styles.word}>
               <InlineText
@@ -541,6 +548,7 @@ function ColumnCard({ column, index, confirm }: { column: Column; index: number;
                 }}
                 onCommit={(text) => change(`Rename word "${w.text}"`, (p) => renameWord(p, column.id, w.id, text))}
               />
+              {limitedTo && <span className={styles.limit}>{limitedTo.join(', ') || 'no layer'} only</span>}
               <span className={styles.uses} title={`${uses} token${uses === 1 ? '' : 's'} use this word`}>
                 {uses}
               </span>
@@ -551,6 +559,8 @@ function ColumnCard({ column, index, confirm }: { column: Column; index: number;
                   { id: 'up', label: 'Move earlier', disabled: i === 0, onAction: () => change('Move word', (p) => moveWord(p, column.id, w.id, -1)) },
                   { id: 'down', label: 'Move later', disabled: i === column.words.length - 1, onAction: () => change('Move word', (p) => moveWord(p, column.id, w.id, 1)) },
                   { id: 'describe', label: w.description ? 'Edit description…' : 'Add description…', onAction: () => setDescribing(w.id) },
+                  // With one layer there is nothing to limit, but an existing limit can still be changed.
+                  ...(usedBy.length > 1 || (limitedTo && usedBy.length) ? [{ id: 'limit', label: limitedTo ? 'Change layer limit…' : 'Limit to layers…', onAction: () => setLimiting(w.id) }] : []),
                   { id: 'delete', label: 'Remove…', danger: true, onAction: () => deleteWord(w.id, w.text) },
                 ]}
               >
@@ -585,7 +595,62 @@ function ColumnCard({ column, index, confirm }: { column: Column; index: number;
           </Button>
         </div>
       </ModalDialog>
+      <ModalDialog isOpen={!!limitedWord} onClose={() => setLimiting(undefined)} title={`Layers for “${limitedWord?.text ?? ''}”`}>
+        {limitedWord && (
+          <WordLayers
+            project={project}
+            column={column}
+            word={limitedWord}
+            layers={usedBy}
+            onChange={(layerIds) => change(`Limit word "${limitedWord.text}"`, (p) => setWordLayers(p, column.id, limitedWord.id, layerIds))}
+          />
+        )}
+        <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+          <Button variant="primary" onPress={() => setLimiting(undefined)}>
+            Done
+          </Button>
+        </div>
+      </ModalDialog>
     </article>
+  )
+}
+
+/** Which of the layers using a column a word is meant for. */
+function WordLayers(props: { project: Project; column: Column; word: Word; layers: Layer[]; onChange: (layerIds: string[]) => void }) {
+  const { project, column, word, layers } = props
+  const allowed = layers.filter((l) => wordAllowedIn(word, l.id))
+  // A limit can name a layer that doesn't use the column right now. Keep it, in case the column goes back.
+  const elsewhere = (word.layerIds ?? []).filter((id) => !layers.some((l) => l.id === id))
+  const usesIn = (layerId: string) =>
+    project.tokens.filter((t) => {
+      const cell = t.cells[column.id]
+      return t.layerId === layerId && cell && 'wordId' in cell && cell.wordId === word.id
+    }).length
+  return (
+    <div className={styles.wordLayers}>
+      <p className={styles.muted}>Unticked layers won't suggest this word, and tokens using it there are flagged. With every layer ticked, it's open to new layers too.</p>
+      {layers.map((l) => {
+        const on = allowed.includes(l)
+        const uses = usesIn(l.id)
+        return (
+          <div key={l.id} className={styles.wordLayer}>
+            {/* At least one layer stays ticked: a word for no layer should be removed instead. */}
+            <Checkbox
+              isSelected={on}
+              isDisabled={on && allowed.length === 1}
+              onChange={(v) => props.onChange([...elsewhere, ...layers.filter((x) => (x === l ? v : allowed.includes(x))).map((x) => x.id)])}
+            >
+              {l.name}
+            </Checkbox>
+            {uses > 0 && (
+              <span className={on ? styles.muted : styles.flag}>
+                {uses} token{uses === 1 ? '' : 's'} {on ? (uses === 1 ? 'uses it' : 'use it') : 'flagged'}
+              </span>
+            )}
+          </div>
+        )
+      })}
+    </div>
   )
 }
 

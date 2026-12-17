@@ -34,7 +34,13 @@ export type Project = {
 }
 
 export type Column = { id: string; label: string; help?: string; words: Word[] }
-export type Word = { id: string; text: string; description?: string }
+export type Word = {
+  id: string
+  text: string
+  description?: string
+  /** The layers this word is meant for. Left out when it's open to every layer, which is the default. */
+  layerIds?: string[]
+}
 
 export type LayerColumn = {
   columnId: string
