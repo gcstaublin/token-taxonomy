@@ -75,6 +75,14 @@ describe('limiting a word to layers', () => {
     expect(word(removeLayer(limited(), 'component'))).not.toHaveProperty('layerIds')
     const two = setWordLayers(makeProject(), 'category', wordId('category', 'color'), ['base', 'component'])
     expect(word(removeLayer(two, 'component'), wordId('category', 'color'))).toHaveProperty('layerIds', ['base'])
+    // Removing the only layer left out leaves nothing to limit.
+    expect(word(removeLayer(two, 'semantic'), wordId('category', 'color'))).not.toHaveProperty('layerIds')
+    // A layer that never used the column doesn't affect the limit.
+    expect(word(removeLayer(limited(), 'base'))).toHaveProperty('layerIds', ['component'])
+  })
+
+  it('can be opened again by choosing no layers', () => {
+    expect(word(setWordLayers(limited(), 'variant', primary, []))).not.toHaveProperty('layerIds')
   })
 
   it('survives a project file, and refuses a malformed limit', () => {
@@ -88,7 +96,7 @@ describe('limiting a word to layers', () => {
 describe('pasting names with limited words', () => {
   it('still matches a limited word when only its column has it', () => {
     const [m] = matchNames(limited(), 'semantic', ['color-primary'])
-    expect(m!.cells.at(-1)).toMatchObject({ columnId: 'variant', kind: 'word', wordId: primary })
+    expect(m!.cells.at(-1)).toMatchObject({ columnId: 'variant', kind: 'word', wordId: primary, misplaced: true })
   })
 
   it('prefers a column that allows the word', () => {

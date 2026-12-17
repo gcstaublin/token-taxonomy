@@ -125,6 +125,8 @@ export type MatchedCell = {
   /** `word`: already in the taxonomy. `add`, `flag`, `replace`: settled by a choice. `unknown`: no choice yet. */
   kind: 'word' | 'add' | 'flag' | 'replace' | 'unknown'
   wordId?: string
+  /** A known word limited to other layers: it's added, and flagged. */
+  misplaced?: boolean
   /** The word as pasted, before a replacement. */
   pasted: string
 }
@@ -223,7 +225,7 @@ function buildLexicon(project: Project, layerId: string, columns: string[], choi
     if (!words || words.has(key)) continue
     if (choice.action === 'replace') {
       const w = project.columns.find((c) => c.id === choice.columnId)?.words.find((x) => x.id === choice.wordId)
-      if (w) words.set(key, { text: w.text, kind: 'replace', wordId: w.id })
+      if (w) words.set(key, { text: w.text, kind: 'replace', wordId: w.id, misplaced: !wordAllowedIn(w, layerId) })
     } else {
       words.set(key, { text: '', kind: choice.action }) // text comes from the pasted word
     }
@@ -291,7 +293,7 @@ function align(parts: string[], columns: string[], lexicon: Map<string, Map<stri
     const pasted = parts.slice(i, i + step.take).join(NAME_SEPARATOR)
     if (step.move === 'known') {
       const e = step.entry!
-      cells.push({ columnId: columns[j]!, text: e.text || pasted, kind: e.kind, wordId: e.wordId, pasted })
+      cells.push({ columnId: columns[j]!, text: e.text || pasted, kind: e.kind, wordId: e.wordId, ...(e.misplaced ? { misplaced: true } : {}), pasted })
       j++
     } else if (step.move === 'unknown') {
       cells.push({ columnId: columns[j]!, text: pasted, kind: 'unknown', pasted })
@@ -311,7 +313,7 @@ function place(given: Record<string, string>, columns: string[], lexicon: Map<st
     const pasted = given[columnId]?.trim()
     if (!pasted) continue
     const e = lexicon.get(columnId)!.get(wordKey(pasted))
-    cells.push(e ? { columnId, text: e.text || pasted, kind: e.kind, wordId: e.wordId, pasted } : { columnId, text: pasted, kind: 'unknown', pasted })
+    cells.push(e ? { columnId, text: e.text || pasted, kind: e.kind, wordId: e.wordId, ...(e.misplaced ? { misplaced: true } : {}), pasted } : { columnId, text: pasted, kind: 'unknown', pasted })
   }
   const dropped = Object.entries(given)
     .filter(([id, text]) => !columns.includes(id) && text.trim())

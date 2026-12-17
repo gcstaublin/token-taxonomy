@@ -327,8 +327,8 @@ function NameRow(props: {
           <span key={i}>
             {i > 0 && <span className={styles.sep}>{NAME_SEPARATOR}</span>}
             <span
-              className={styles[c.kind]}
-              title={`${props.columnLabel(c.columnId)}${c.kind === 'add' ? ', new word' : c.kind === 'replace' ? `, replaces "${c.pasted}"` : c.kind === 'word' ? '' : ', not in the taxonomy'}`}
+              className={[styles[c.kind], c.misplaced && styles.flag].filter(Boolean).join(' ')}
+              title={`${props.columnLabel(c.columnId)}${c.kind === 'add' ? ', new word' : c.kind === 'replace' ? `, replaces "${c.pasted}"` : c.kind === 'word' ? '' : ', not in the taxonomy'}${c.misplaced ? ', limited to other layers' : ''}`}
             >
               {c.text}
             </span>

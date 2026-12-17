@@ -628,10 +628,12 @@ function WordLayers(props: { project: Project; column: Column; word: Word; layer
     }).length
   return (
     <div className={styles.wordLayers}>
-      <p className={styles.muted}>Unticked layers won't suggest this word, and tokens using it there are flagged. With every layer ticked, it's open to new layers too.</p>
+      <p className={styles.muted}>Unticked layers won't suggest this word, and tokens using it there are flagged. {word.layerIds?.length ? 'Layers added later are unticked.' : "It's open to every layer now, including ones added later."}</p>
       {layers.map((l) => {
         const on = allowed.includes(l)
         const uses = usesIn(l.id)
+        // Hidden columns aren't checked, so nothing is flagged there.
+        const flagged = !on && !l.columns.some((lc) => lc.columnId === column.id && lc.hidden)
         return (
           <div key={l.id} className={styles.wordLayer}>
             {/* At least one layer stays ticked: a word for no layer should be removed instead. */}
@@ -643,13 +645,20 @@ function WordLayers(props: { project: Project; column: Column; word: Word; layer
               {l.name}
             </Checkbox>
             {uses > 0 && (
-              <span className={on ? styles.muted : styles.flag}>
-                {uses} token{uses === 1 ? '' : 's'} {on ? (uses === 1 ? 'uses it' : 'use it') : 'flagged'}
+              <span className={flagged ? styles.flag : styles.muted}>
+                {uses} token{uses === 1 ? '' : 's'} {flagged ? 'flagged' : uses === 1 ? 'uses it' : 'use it'}
               </span>
             )}
           </div>
         )
       })}
+      {!!word.layerIds?.length && (
+        <div>
+          <Button size="small" onPress={() => props.onChange([])}>
+            Open to every layer
+          </Button>
+        </div>
+      )}
     </div>
   )
 }

@@ -295,11 +295,18 @@ export function updateLayer(p: Project, layerId: string, change: { name?: string
 
 /**
  * Remove a layer and its tokens. The UI confirms first when there are tokens.
- * A word limited to only this layer has no limit left, so it opens to every layer.
+ * A word's limit is lifted if it named only this layer, or if every layer still
+ * using its column is allowed, as setWordLayers does.
  */
 export function removeLayer(p: Project, layerId: string): Project {
   if (p.layers.length <= 1) return p
-  const project = mapWords(p, (w) => (w.layerIds?.includes(layerId) ? withLayerIds(w, w.layerIds.filter((id) => id !== layerId)) : w))
+  const project = mapWords(p, (w, columnId) => {
+    if (!w.layerIds) return w
+    const users = layersUsingColumn(p, columnId)
+    const rest = users.filter((l) => l.id !== layerId)
+    const coversRest = users.length > rest.length && rest.every((l) => w.layerIds!.includes(l.id))
+    return withLayerIds(w, coversRest ? [] : w.layerIds.filter((id) => id !== layerId))
+  })
   return { ...project, layers: p.layers.filter((l) => l.id !== layerId), tokens: p.tokens.filter((t) => t.layerId !== layerId) }
 }
 

@@ -11,6 +11,7 @@ import {
   moveUnknownWord,
   replaceUnknownWord,
   unknownWordUsers,
+  wordAllowedIn,
   wordsForLayer,
   type Analysis,
   type Issue,
@@ -149,7 +150,7 @@ export function AllowWordButton({ token, layer, issue, onAllowed }: { token: Tok
  * popover stays open a moment longer when its Resolve button stays (some
  * words are left).
  */
-function focusCell(tokenId: string, columnId: string, framesLeft = 30) {
+export function focusCell(tokenId: string, columnId: string, framesLeft = 30) {
   requestAnimationFrame(() => {
     const row = document.querySelector(`[data-token-id="${CSS.escape(tokenId)}"]`)
     const cell = row?.querySelector<HTMLElement>(`[data-column-id="${CSS.escape(columnId)}"]`) ?? row?.querySelector<HTMLElement>('[role="gridcell"]')
@@ -257,6 +258,9 @@ function ResolveList(props: { project: Project; layer: Layer; unknown: Unknown[]
         const c = choiceFor(u)
         const users = unknownWordUsers(project, u.columnId, u.text).length
         const words = byCloseness(u.text, wordsForLayer(project.columns.find((col) => col.id === u.columnId), layer.id))
+        // The word is replaced in every layer, so it can land where it isn't allowed.
+        const replacement = c.kind === 'replace' ? words.find((w) => w.id === c.wordId) : undefined
+        const flaggedBy = replacement ? unknownWordUsers(project, u.columnId, u.text).filter((t) => !wordAllowedIn(replacement, t.layerId)).length : 0
         const targets = layer.columns.filter((lc) => lc.columnId !== u.columnId && !lc.hidden).map((lc) => project.columns.find((col) => col.id === lc.columnId)!).filter(Boolean)
         // If undo took away the word that was open, open the first one instead.
         const isOpen = openKey === k || (u === unknown[0] && openKey !== '' && !unknown.some((x) => key(x) === openKey))
@@ -299,6 +303,11 @@ function ResolveList(props: { project: Project; layer: Layer; unknown: Unknown[]
                     />
                   ) : (
                     <span className={styles.hint}>{u.label} has no words for {layer.name} yet</span>
+                  )}
+                  {flaggedBy > 0 && (
+                    <span className={styles.hint}>
+                      flags {flaggedBy} token{flaggedBy === 1 ? '' : 's'} in layers that don't allow it
+                    </span>
                   )}
                 </div>
                 <div className={styles.optionRow}>

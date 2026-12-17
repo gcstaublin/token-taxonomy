@@ -54,7 +54,7 @@ import { Button, Checkbox, InlineText, MenuButton, ModalDialog, Select, useConfi
 import { EditableCell, TextEditor, type Suggestion } from './cells'
 import { onGridKeyDownCapture } from './editKeys'
 import { formatValue, parseValueText } from './valueText'
-import { AllowWordButton, NameBar } from './NameBar'
+import { AllowWordButton, focusCell, NameBar } from './NameBar'
 import { CloseIcon, CopyIcon, GripIcon, MoreIcon, PasteIcon, PlusIcon } from '../ui/icons'
 import { DuplicateAsDialog } from './DuplicateAsDialog'
 import { keepShown, toggleRows } from './selection'
@@ -742,7 +742,7 @@ function IssuesButton({ token, issues }: { token: Token; issues: Issue[] }) {
                         </Button>
                       </>
                     )}{' '}
-                    {layer && <AllowWordButton token={token} layer={layer} issue={i} />}
+                    {layer && <AllowWordButton token={token} layer={layer} issue={i} onAllowed={() => focusCell(token.id, i.columnId!)} />}
                   </span>
                 </li>
               )
