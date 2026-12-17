@@ -50,6 +50,10 @@
 .input:focus, .input[data-focused], .input[data-focus-visible] { outline: none; border-color: var(--color-border-focus); background: var(--color-bg-focus); }
 .inline:has(.label) .input { border-color: var(--color-border-default); background: var(--color-bg-subtle); }
 .inline[data-invalid] .input { border-color: var(--color-border-block); }
+.grow { display: grid; min-width: 0; }
+.grow::after { content: attr(data-text) ' '; visibility: hidden; pointer-events: none; padding: 4px var(--space-3); border: 1px solid transparent; }
+.grow > *, .grow::after { grid-area: 1 / 1; min-width: 0; box-sizing: border-box; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.grow > textarea { width: 100%; resize: none; overflow: hidden; }
 .add { border-color: var(--color-border-default); }
 .code { font-family: var(--font-family-code); font-size: var(--font-size-sm); }
 .error { color: var(--color-text-block); font-size: var(--font-size-sm); }

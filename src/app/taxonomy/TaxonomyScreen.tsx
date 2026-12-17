@@ -525,6 +525,7 @@ function ColumnCard({ column, index, confirm }: { column: Column; index: number;
         label={`Help for ${column.label}`}
         placeholder="What this column is for (optional)"
         value={column.help ?? ''}
+        multiline
         className={styles.columnHelp}
         onCommit={(help) => change('Edit column help', (p) => updateColumn(p, column.id, { help }))}
       />
