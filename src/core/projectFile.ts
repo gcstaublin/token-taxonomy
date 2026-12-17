@@ -49,7 +49,7 @@ function checkProject(p: unknown): string | undefined {
 
   for (const c of p.columns) {
     if (!isObj(c) || !isStr(c.id) || !isStr(c.label) || !isOptStr(c.help) || !Array.isArray(c.words)) return 'A column is malformed.'
-    if (!c.words.every((w) => isObj(w) && isStr(w.id) && isStr(w.text) && isOptStr(w.description))) return `A word in ${c.label} is malformed.`
+    if (!c.words.every((w) => isObj(w) && isStr(w.id) && isStr(w.text) && isOptStr(w.description) && (w.layerIds === undefined || (Array.isArray(w.layerIds) && w.layerIds.every(isStr))))) return `A word in ${c.label} is malformed.`
   }
   if (p.layers.length === 0) return 'The project needs at least one layer.'
   for (const l of p.layers) {

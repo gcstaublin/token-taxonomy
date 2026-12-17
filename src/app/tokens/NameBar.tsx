@@ -6,14 +6,18 @@ import { useState } from 'react'
 import { Dialog, DialogTrigger, Heading, Popover, Radio, RadioGroup } from 'react-aria-components'
 import {
   addWord,
+  allowWordInLayer,
   indexProject,
   moveUnknownWord,
   replaceUnknownWord,
   unknownWordUsers,
+  wordAllowedIn,
+  wordsForLayer,
   type Analysis,
   type Issue,
   type Layer,
   type Project,
+  type Token,
 } from '../../core'
 import { useProject } from '../store'
 import { ChevronDownIcon, ChevronUpIcon, CloseIcon } from '../ui/icons'
@@ -66,6 +70,8 @@ export function NameBar(props: { project: Project; layer: Layer; analysis: Analy
   }
 
   const a = analysis.tokens.get(token.id)
+  const rowIssues = props.issues.get(token.id) ?? []
+  const misplaced = new Set(rowIssues.filter((i) => i.code === 'word-not-in-layer').map((i) => i.columnId))
   const parts: NamePart[] = []
   if (layer.includeInName && layer.name) parts.push({ word: layer.name, column: 'layer' })
   for (const lc of columns) {
@@ -74,9 +80,8 @@ export function NameBar(props: { project: Project; layer: Layer; analysis: Analy
     if (!cell || ('unknown' in cell && !cell.unknown.trim())) continue
     const column = index.columns.get(lc.columnId)
     const word = 'unknown' in cell ? cell.unknown : column?.words.find((w) => w.id === cell.wordId)?.text
-    parts.push({ word, column: column?.label ?? lc.columnId, flagged: 'unknown' in cell })
+    parts.push({ word, column: column?.label ?? lc.columnId, flag: 'unknown' in cell ? 'not in taxonomy' : misplaced.has(lc.columnId) ? `not for ${layer.name}` : undefined })
   }
-  const rowIssues = props.issues.get(token.id) ?? []
   const unknown = unknownWords(project, token.id, rowIssues)
   const others = rowIssues.filter((i) => i.code !== 'unknown-word' && i.code !== 'placeholder')
   const unknownNote =
@@ -101,6 +106,7 @@ export function NameBar(props: { project: Project; layer: Layer; analysis: Analy
               <p key={n} className={styles.issue} title={i.message}>
                 <span className={`sev ${i.severity === 'block' ? 'sev-block' : 'sev-flag'}`} aria-hidden />
                 <span>{i.message}</span>
+                <AllowWordButton token={token} layer={layer} issue={i} onAllowed={() => focusCell(token.id, i.columnId!)} />
               </p>
             ))}
             {unknown.length > 0 && (
@@ -118,6 +124,25 @@ export function NameBar(props: { project: Project; layer: Layer; analysis: Analy
   )
 }
 
+/** For a word limited to other layers: allow it in this token's layer too. Shows nothing for other issues. */
+export function AllowWordButton({ token, layer, issue, onAllowed }: { token: Token; layer: Layer; issue: Issue; onAllowed?: () => void }) {
+  const { change } = useProject()
+  const columnId = issue.columnId
+  const cell = columnId ? token.cells[columnId] : undefined
+  if (issue.code !== 'word-not-in-layer' || !columnId || !cell || !('wordId' in cell)) return null
+  return (
+    <Button
+      size="small"
+      onPress={() => {
+        change('Allow word in layer', (p) => allowWordInLayer(p, columnId, cell.wordId, layer.id))
+        onAllowed?.()
+      }}
+    >
+      Allow in {layer.name}
+    </Button>
+  )
+}
+
 /**
  * Focus a token's cell in the table, or its first cell if that column isn't
  * shown, once the popover has gone. While a popover is open the
@@ -125,7 +150,7 @@ export function NameBar(props: { project: Project; layer: Layer; analysis: Analy
  * popover stays open a moment longer when its Resolve button stays (some
  * words are left).
  */
-function focusCell(tokenId: string, columnId: string, framesLeft = 30) {
+export function focusCell(tokenId: string, columnId: string, framesLeft = 30) {
   requestAnimationFrame(() => {
     const row = document.querySelector(`[data-token-id="${CSS.escape(tokenId)}"]`)
     const cell = row?.querySelector<HTMLElement>(`[data-column-id="${CSS.escape(columnId)}"]`) ?? row?.querySelector<HTMLElement>('[role="gridcell"]')
@@ -232,7 +257,10 @@ function ResolveList(props: { project: Project; layer: Layer; unknown: Unknown[]
         const k = key(u)
         const c = choiceFor(u)
         const users = unknownWordUsers(project, u.columnId, u.text).length
-        const words = byCloseness(u.text, project.columns.find((col) => col.id === u.columnId)?.words ?? [])
+        const words = byCloseness(u.text, wordsForLayer(project.columns.find((col) => col.id === u.columnId), layer.id))
+        // The word is replaced in every layer, so it can land where it isn't allowed.
+        const replacement = c.kind === 'replace' ? words.find((w) => w.id === c.wordId) : undefined
+        const flaggedBy = replacement ? unknownWordUsers(project, u.columnId, u.text).filter((t) => !wordAllowedIn(replacement, t.layerId)).length : 0
         const targets = layer.columns.filter((lc) => lc.columnId !== u.columnId && !lc.hidden).map((lc) => project.columns.find((col) => col.id === lc.columnId)!).filter(Boolean)
         // If undo took away the word that was open, open the first one instead.
         const isOpen = openKey === k || (u === unknown[0] && openKey !== '' && !unknown.some((x) => key(x) === openKey))
@@ -274,7 +302,12 @@ function ResolveList(props: { project: Project; layer: Layer; unknown: Unknown[]
                       onChange={(wordId) => set({ kind: 'replace', wordId })}
                     />
                   ) : (
-                    <span className={styles.hint}>{u.label} has no words yet</span>
+                    <span className={styles.hint}>{u.label} has no words for {layer.name} yet</span>
+                  )}
+                  {flaggedBy > 0 && (
+                    <span className={styles.hint}>
+                      flags {flaggedBy} token{flaggedBy === 1 ? '' : 's'} in layers that don't allow it
+                    </span>
                   )}
                 </div>
                 <div className={styles.optionRow}>

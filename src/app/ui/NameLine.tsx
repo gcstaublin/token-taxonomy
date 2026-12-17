@@ -7,8 +7,8 @@ export type NamePart = {
   /** The word, or undefined for an empty slot. */
   word?: string
   column: string
-  /** Set when the word isn't in the column's taxonomy. */
-  flagged?: boolean
+  /** Why the word is flagged, in a few words, such as "not in taxonomy". */
+  flag?: string
 }
 
 export function NameLine({ parts, label, className }: { parts: NamePart[]; label?: string; className?: string }) {
@@ -19,10 +19,10 @@ export function NameLine({ parts, label, className }: { parts: NamePart[]; label
           <span className={styles.word}>{p.word || '​'}</span>
           <span className={styles.column}>
             {p.column}
-            {p.flagged && (
+            {p.flag && (
               <span className={styles.flag}>
                 <span className="sev sev-flag" aria-hidden />
-                not in taxonomy
+                {p.flag}
               </span>
             )}
           </span>

@@ -20,6 +20,7 @@ import {
   parseNameList,
   pastedWords,
   readTokenJson,
+  wordsForLayer,
   type JsonToken,
   type Layer,
   type NameMatch,
@@ -244,11 +245,11 @@ function WordRow(props: { project: Project; layer: Layer; word: PastedWord; choi
   const { project, layer, word, choice } = props
   const columns = layer.columns.filter((lc) => !lc.hidden).map((lc) => project.columns.find((c) => c.id === lc.columnId)!).filter(Boolean)
   const column = columns.find((c) => c.id === choice.columnId)
-  const candidates = byCloseness(word.text, column?.words ?? [])
+  const candidates = byCloseness(word.text, wordsForLayer(column, layer.id))
   const unclear = word.options && word.options.length > 1
   const set = (action: WordChoice['action'], columnId = choice.columnId) => {
     if (action === 'replace') {
-      const first = byCloseness(word.text, project.columns.find((c) => c.id === columnId)?.words ?? [])[0]
+      const first = byCloseness(word.text, wordsForLayer(project.columns.find((c) => c.id === columnId), layer.id))[0]
       props.onChange(first ? { action, columnId, wordId: choice.action === 'replace' && choice.columnId === columnId ? choice.wordId : first.id } : { action: 'add', columnId })
     } else props.onChange({ action, columnId })
   }
@@ -326,8 +327,8 @@ function NameRow(props: {
           <span key={i}>
             {i > 0 && <span className={styles.sep}>{NAME_SEPARATOR}</span>}
             <span
-              className={styles[c.kind]}
-              title={`${props.columnLabel(c.columnId)}${c.kind === 'add' ? ', new word' : c.kind === 'replace' ? `, replaces "${c.pasted}"` : c.kind === 'word' ? '' : ', not in the taxonomy'}`}
+              className={[styles[c.kind], c.misplaced && styles.flag].filter(Boolean).join(' ')}
+              title={`${props.columnLabel(c.columnId)}${c.kind === 'add' ? ', new word' : c.kind === 'replace' ? `, replaces "${c.pasted}"` : c.kind === 'word' ? '' : ', not in the taxonomy'}${c.misplaced ? ', limited to other layers' : ''}`}
             >
               {c.text}
             </span>

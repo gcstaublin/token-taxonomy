@@ -23,6 +23,16 @@ export function indexProject(project: Project): ProjectIndex {
   }
 }
 
+/** Whether a word is meant for a layer. Words are open to every layer unless limited to some. */
+export function wordAllowedIn(word: Word, layerId: string): boolean {
+  return !word.layerIds?.length || word.layerIds.includes(layerId)
+}
+
+/** A column's words that are meant for a layer, in order. */
+export function wordsForLayer(column: Column | undefined, layerId: string): Word[] {
+  return column?.words.filter((w) => wordAllowedIn(w, layerId)) ?? []
+}
+
 /** The text a cell contributes to a name, or undefined when it is empty. */
 export function cellText(cell: Cell | undefined, index: ProjectIndex): string | undefined {
   if (!cell) return undefined

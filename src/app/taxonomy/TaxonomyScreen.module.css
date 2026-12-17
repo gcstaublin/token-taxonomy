@@ -67,7 +67,12 @@
 .word:hover, .word:focus-within { border-color: var(--color-border-strong); }
 .wordText input { field-sizing: content; min-width: 2ch; max-width: 24ch; }
 .uses { font-size: var(--font-size-xs); color: var(--color-text-faint); padding: 0 var(--space-2); }
+.limit { font-family: var(--font-family-ui); font-size: var(--font-size-xs); color: var(--color-text-muted); padding-left: var(--space-2); white-space: nowrap; }
 .addWord input { width: 120px; }
+
+.wordLayers { display: flex; flex-direction: column; gap: var(--space-3); }
+.wordLayers p { margin: 0; }
+.wordLayer { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); }
 
 .rules { display: flex; flex-direction: column; gap: var(--space-2); }
 .rule {

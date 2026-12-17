@@ -2,7 +2,8 @@
 // old one untouched, which is what makes undo a simple list of snapshots.
 
 import { referencedId, referenceToId, rewriteReferences } from './references'
-import { DEFAULT_MODE, type Cell, type Layer, type LayerColumn, type Project, type Token, type TokenValue, type TypeRule } from './types'
+import { wordAllowedIn } from './naming'
+import { DEFAULT_MODE, type Cell, type Layer, type LayerColumn, type Project, type Token, type TokenValue, type TypeRule, type Word } from './types'
 
 export type IdMaker = (prefix: string) => string
 
@@ -196,6 +197,33 @@ export function setWordDescription(p: Project, columnId: string, wordId: string,
   }
 }
 
+function mapWords(p: Project, fn: (w: Word, columnId: string) => Word): Project {
+  return { ...p, columns: p.columns.map((c) => ({ ...c, words: c.words.map((w) => fn(w, c.id)) })) }
+}
+
+function withLayerIds(word: Word, layerIds: string[]): Word {
+  const { layerIds: _old, ...rest } = word
+  return layerIds.length ? { ...rest, layerIds } : rest
+}
+
+/**
+ * Limit a word to some of the layers using its column. Choosing all of them
+ * (or none) lifts the limit, so the word is open to layers added later too.
+ * Tokens already using the word elsewhere keep it and are flagged.
+ */
+export function setWordLayers(p: Project, columnId: string, wordId: string, layerIds: string[]): Project {
+  const all = layersUsingColumn(p, columnId).every((l) => layerIds.includes(l.id))
+  const chosen = all ? [] : p.layers.map((l) => l.id).filter((id) => layerIds.includes(id))
+  return mapWords(p, (w, c) => (c === columnId && w.id === wordId ? withLayerIds(w, chosen) : w))
+}
+
+/** Let a limited word be used in one more layer. */
+export function allowWordInLayer(p: Project, columnId: string, wordId: string, layerId: string): Project {
+  const word = p.columns.find((c) => c.id === columnId)?.words.find((w) => w.id === wordId)
+  if (!word || wordAllowedIn(word, layerId)) return p
+  return setWordLayers(p, columnId, wordId, [...word.layerIds!, layerId])
+}
+
 export function wordUsage(p: Project, columnId: string, wordId: string): number {
   return p.tokens.filter((t) => {
     const cell = t.cells[columnId]
@@ -240,7 +268,7 @@ export function addLayer(p: Project, name: string, newId: IdMaker = makeId): { p
   return { project: { ...p, layers: [...p.layers, { id: layerId, name: name.trim(), includeInName: false, columns: [] }] }, layerId }
 }
 
-/** A new layer starting as a copy of another's columns, placed right after it. */
+/** A new layer starting as a copy of another's columns, placed right after it. Words limited to the source are allowed in the copy. */
 export function copyLayer(p: Project, sourceId: string, name: string, newId: IdMaker = makeId): { project: Project; layerId: string } {
   const source = p.layers.find((l) => l.id === sourceId)
   if (!source || !name.trim()) return { project: p, layerId: '' }
@@ -248,7 +276,8 @@ export function copyLayer(p: Project, sourceId: string, name: string, newId: IdM
   const copy: Layer = { ...source, id: layerId, name: name.trim(), columns: source.columns.map((c) => ({ ...c })) }
   const layers = [...p.layers]
   layers.splice(layers.indexOf(source) + 1, 0, copy)
-  return { project: { ...p, layers }, layerId }
+  const project = mapWords(p, (w) => (w.layerIds?.includes(sourceId) ? { ...w, layerIds: [...w.layerIds, layerId] } : w))
+  return { project: { ...project, layers }, layerId }
 }
 
 /** Rename a layer or change whether its name starts token names. A blank name is ignored. */
@@ -264,10 +293,21 @@ export function updateLayer(p: Project, layerId: string, change: { name?: string
   }
 }
 
-/** Remove a layer and its tokens. The UI confirms first when there are tokens. */
+/**
+ * Remove a layer and its tokens. The UI confirms first when there are tokens.
+ * A word's limit is lifted if it named only this layer, or if every layer still
+ * using its column is allowed, as setWordLayers does.
+ */
 export function removeLayer(p: Project, layerId: string): Project {
   if (p.layers.length <= 1) return p
-  return { ...p, layers: p.layers.filter((l) => l.id !== layerId), tokens: p.tokens.filter((t) => t.layerId !== layerId) }
+  const project = mapWords(p, (w, columnId) => {
+    if (!w.layerIds) return w
+    const users = layersUsingColumn(p, columnId)
+    const rest = users.filter((l) => l.id !== layerId)
+    const coversRest = users.length > rest.length && rest.every((l) => w.layerIds!.includes(l.id))
+    return withLayerIds(w, coversRest ? [] : w.layerIds.filter((id) => id !== layerId))
+  })
+  return { ...project, layers: p.layers.filter((l) => l.id !== layerId), tokens: p.tokens.filter((t) => t.layerId !== layerId) }
 }
 
 export function moveLayer(p: Project, layerId: string, delta: -1 | 1): Project {
