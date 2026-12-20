@@ -5,38 +5,38 @@
   place-items: center;
   padding: var(--space-8) var(--space-6);
 }
-.startInner { width: min(760px, 100%); display: flex; flex-direction: column; gap: var(--space-6); }
+.startInner { width: min(52rem, 100%); display: flex; flex-direction: column; gap: var(--space-6); }
 .brand { display: flex; align-items: center; gap: var(--space-4); font-weight: var(--font-weight-bold); font-size: var(--font-size-lg); color: var(--color-text-strong); }
 .badge {
   font-family: var(--font-family-code); font-size: var(--font-size-xs); font-weight: var(--font-weight-medium);
   color: var(--color-text-muted); border: 1px solid var(--color-border-default);
-  padding: 1px var(--space-3); margin-left: var(--space-2);
+  padding: 0.125rem var(--space-3); margin-left: var(--space-2);
 }
 .headline { font-size: var(--font-size-display); line-height: 1.08; letter-spacing: -0.025em; font-weight: var(--font-weight-bold); text-wrap: balance; max-width: 16ch; }
 .lede { color: var(--color-text-muted); margin: 0; font-size: var(--font-size-lg); max-width: 52ch; }
 .specimen { padding: var(--space-5) 0; }
 .startOptions { display: flex; flex-wrap: wrap; gap: var(--space-3); }
-.startOptions > button { min-height: 34px; padding: 0 var(--space-5); }
+.startOptions > button { min-height: 2.5rem; padding: 0 var(--space-5); }
 .note { color: var(--color-text-faint); margin: 0; font-size: var(--font-size-sm); }
-.presets { display: flex; flex-direction: column; gap: var(--space-3); }
+.presets { display: flex; flex-direction: column; gap: var(--space-4); margin-top: var(--space-5); }
 .presetsHeading { margin: 0; font-size: var(--font-size-sm); font-weight: var(--font-weight-medium); color: var(--color-text-muted); }
-.presetList { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-3); }
+.presetList { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-4); }
 .preset {
   display: flex; align-items: center; gap: var(--space-6);
   padding: var(--space-5); border: 1px solid var(--color-border-default);
 }
-.preset > button { flex: none; min-height: 34px; padding: 0 var(--space-5); }
+.preset > button { flex: none; min-height: 2.5rem; padding: 0 var(--space-5); }
 .presetText { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--space-2); }
-.presetName { margin: 0; font-size: var(--font-size-md); font-weight: var(--font-weight-bold); color: var(--color-text-strong); }
+.presetName { margin: 0; font-size: var(--font-size-lg); font-weight: var(--font-weight-bold); color: var(--color-text-strong); }
 .presetSummary { margin: 0; color: var(--color-text-muted); max-width: 60ch; }
 .presetCredit { margin: 0; font-size: var(--font-size-sm); }
-@media (max-width: 560px) { .preset { flex-direction: column; align-items: stretch; } }
+@media (max-width: 37.5rem) { .preset { flex-direction: column; align-items: stretch; } }
 
 /* Shell */
 .shell { min-height: 100vh; display: flex; flex-direction: column; }
 .header {
   display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2) var(--space-4);
-  min-height: 52px;
+  min-height: var(--size-header);
   padding: var(--space-2) var(--space-5);
   border-bottom: 1px solid var(--color-border-subtle);
   position: sticky; top: 0; z-index: 2;
@@ -47,7 +47,7 @@
 .nav { display: flex; gap: var(--space-1); padding: var(--space-1); border: 1px solid var(--color-border-default); }
 .navLink {
   color: var(--color-text-muted); text-decoration: none; font-weight: var(--font-weight-medium);
-  padding: 0 var(--space-5); line-height: 26px; border-radius: var(--radius-sm); outline: none;
+  padding: 0 var(--space-5); line-height: 1.875rem; border-radius: var(--radius-sm); outline: none;
   transition: color var(--duration-fast) var(--easing-out), background var(--duration-fast) var(--easing-out);
 }
 .navLink:hover { color: var(--color-text-strong); background: var(--color-bg-hover); }
@@ -57,14 +57,14 @@
 .saved, .saveError { display: inline-flex; align-items: center; gap: var(--space-3); font-size: var(--font-size-sm); margin: 0 var(--space-3); white-space: nowrap; }
 .saved { color: var(--color-text-faint); }
 .saveError { color: var(--color-text-block); }
-@media (max-width: 900px) { .saved { display: none; } }
+@media (max-width: 63.5rem) { .saved { display: none; } }
 .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 /*
  * The Tokens screen fills the window exactly and scrolls only its table, so the
  * name bar, layer tabs, column headings and bottom toolbar stay on screen.
  * On a short window that would leave too little table, so the page scrolls instead.
  */
-@media (min-height: 600px) {
+@media (min-height: 41rem) {
   .shellFixed { height: 100dvh; min-height: 0; overflow: hidden; }
   .shellFixed .main { min-height: 0; }
 }

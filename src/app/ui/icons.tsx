@@ -2,11 +2,14 @@
 
 import type { ReactNode, SVGProps } from 'react'
 
+/** Sizes are given in px at the default font size, and drawn in rem so icons scale with the text. */
+const rem = (px: number) => `${px / 16}rem`
+
 function Icon({ children, size = 16, ...props }: SVGProps<SVGSVGElement> & { size?: number; children: ReactNode }) {
   return (
     <svg
-      width={size}
-      height={size}
+      width={rem(size)}
+      height={rem(size)}
       viewBox="0 0 16 16"
       fill="none"
       stroke="currentColor"
@@ -26,7 +29,7 @@ export const RedoIcon = () => <Icon><path d="m11 3 3 3-3 3M14 6H6a4 4 0 0 0 0 8h
 export const ChevronDownIcon = ({ size = 16 }: { size?: number }) => <Icon size={size}><path d="m4 6 4 4 4-4" /></Icon>
 export const ChevronUpIcon = () => <Icon><path d="m4 10 4-4 4 4" /></Icon>
 export const ChevronRightIcon = () => <Icon><path d="m6 4 4 4-4 4" /></Icon>
-export const CheckIcon = () => <Icon size={10} strokeWidth={2}><path d="m3 8.5 3.2 3L13 4.5" /></Icon>
+export const CheckIcon = () => <Icon size={11} strokeWidth={2}><path d="m3 8.5 3.2 3L13 4.5" /></Icon>
 export const ArrowUpIcon = () => <Icon><path d="M8 13V3M4 7l4-4 4 4" /></Icon>
 export const ArrowDownIcon = () => <Icon><path d="M8 3v10M4 9l4 4 4-4" /></Icon>
 export const PlusIcon = () => <Icon><path d="M8 3v10M3 8h10" /></Icon>
@@ -50,7 +53,7 @@ export const GripIcon = () => (
 /** The mark: a token reference's braces around a value. */
 export function Logo({ size = 24 }: { size?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 26 26" fill="none" aria-hidden focusable={false} style={{ flex: 'none', display: 'block' }}>
+    <svg width={rem(size)} height={rem(size)} viewBox="0 0 26 26" fill="none" aria-hidden focusable={false} style={{ flex: 'none', display: 'block' }}>
       <path d="M8 3H6v8l-3 2 3 2v8h2M18 3h2v8l3 2-3 2v8h-2" stroke="var(--color-text-muted)" strokeWidth="2" strokeLinecap="square" />
       <rect x="9.5" y="9.5" width="7" height="7" fill="var(--color-text-accent)" />
     </svg>

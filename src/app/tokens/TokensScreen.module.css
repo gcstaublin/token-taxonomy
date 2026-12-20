@@ -25,12 +25,12 @@
  * focused from the keyboard out from under the pinned column headings.
  */
 .screen > .tableWrap { flex: 1 1 auto; min-height: 0; }
-.tableWrap { overflow: auto; position: relative; scroll-padding-top: 44px; }
-.tableWrap.banded { scroll-padding-top: 66px; }
+.tableWrap { overflow: auto; position: relative; scroll-padding-top: 3rem; }
+.tableWrap.banded { scroll-padding-top: 4.75rem; }
 .table { border-collapse: collapse; min-width: 100%; }
 .th {
   text-align: left; font-weight: var(--font-weight-medium); font-size: var(--font-size-sm);
-  color: var(--color-text-faint); padding: var(--space-4) var(--space-4); white-space: nowrap;
+  color: var(--color-text-faint); padding: var(--space-4); white-space: nowrap;
   /* Pinned while the rows scroll. A shadow, not a border: collapsed borders don't travel with a sticky cell. */
   position: sticky; top: 0; z-index: 2; /* above an open cell editor */
   background: var(--color-bg-page);
@@ -45,7 +45,7 @@
  * may run past a narrow first column, so that heading sits above its neighbours.
  */
 .band {
-  display: block; height: 16px; margin-bottom: var(--space-2);
+  display: block; height: 1.25rem; margin-bottom: var(--space-2);
   font-size: var(--font-size-xs); font-weight: var(--font-weight-medium); text-transform: uppercase; letter-spacing: 0.06em;
   color: var(--color-text-muted); white-space: nowrap; overflow: visible;
 }
@@ -63,13 +63,13 @@
 .row[data-drop-target] { background: var(--color-bg-selected); }
 .selected, .selected[data-hovered] { background: var(--color-bg-selected); }
 .selected .td { border-bottom-color: var(--color-border-default); }
-.td { padding: 0 var(--space-2); border-bottom: 1px solid var(--color-border-subtle); outline: none; white-space: nowrap; height: 40px; }
+.td { padding: 0 var(--space-2); border-bottom: 1px solid var(--color-border-subtle); outline: none; white-space: nowrap; height: 2.75rem; }
 .td:first-child { padding-left: var(--space-4); }
 .td[data-focus-visible] { box-shadow: inset 0 0 0 1px var(--color-border-focus); background: var(--color-bg-focus); }
-.nameCell { font-family: var(--font-family-code); font-size: var(--font-size-md); padding: 0 var(--space-4); color: var(--color-text-strong); }
+.nameCell { font-family: var(--font-family-code); font-size: var(--font-size-sm); padding: 0 var(--space-4); color: var(--color-text-strong); }
 .sep { color: var(--color-text-faint); }
 .deprecated { text-decoration: line-through; color: var(--color-text-muted); }
-.descriptionCell { max-width: 240px; }
+.descriptionCell { max-width: 16rem; }
 .description { display: block; overflow: hidden; text-overflow: ellipsis; color: var(--color-text-muted); }
 .autoType button { color: var(--color-text-faint); font-style: normal; }
 
@@ -81,7 +81,7 @@
  * over its neighbours as you type, where the browser can size a field to its text.
  */
 .editorOverlay { position: absolute; left: 0; right: 0; top: 50%; translate: 0 -50%; z-index: 1; display: flex; }
-.display { display: block; padding: 6px var(--space-3); min-width: 56px; min-height: 30px; cursor: text; overflow: hidden; text-overflow: ellipsis; flex: 1; }
+.display { display: block; padding: 0.4375rem var(--space-3); min-width: 4rem; min-height: var(--size-control); cursor: text; overflow: hidden; text-overflow: ellipsis; flex: 1; }
 .editorWrap { flex: 1; display: flex; min-width: 0; }
 .editor {
   font: inherit; color: inherit; width: 100%; min-width: 100%;
@@ -90,21 +90,21 @@
   background: var(--color-bg-page); outline: none;
 }
 @supports (field-sizing: content) {
-  .editor { field-sizing: content; width: auto; max-width: 480px; flex: none; }
+  .editor { field-sizing: content; width: auto; max-width: 32rem; flex: none; }
 }
-.code { font-family: var(--font-family-code); font-size: var(--font-size-md); }
+.code { font-family: var(--font-family-code); font-size: var(--font-size-sm); }
 /* One mark per flagged word: a thin underline in the cell where it lives. */
-.unknown { text-decoration: underline 1px var(--color-border-flag); text-underline-offset: 5px; }
-.badValue { text-decoration: underline 1px var(--color-border-block); text-underline-offset: 5px; }
+.unknown { text-decoration: underline 1px var(--color-border-flag); text-underline-offset: 0.35em; }
+.badValue { text-decoration: underline 1px var(--color-border-block); text-underline-offset: 0.35em; }
 .badValue > * { text-decoration: inherit; }
 .drag { font: inherit; border: none; background: none; color: var(--color-text-ghost); cursor: grab; padding: var(--space-2); display: inline-flex; }
 .drag[data-hovered] { color: var(--color-text-muted); }
 .drag[data-focus-visible] { outline: 1px solid var(--color-border-focus); }
 
-.value { display: inline-flex; align-items: center; gap: var(--space-3); font-family: var(--font-family-code); font-size: var(--font-size-md); }
+.value { display: inline-flex; align-items: center; gap: var(--space-3); font-family: var(--font-family-code); font-size: var(--font-size-sm); }
 .alias { color: var(--color-text-alias); }
-.placeholderValue { display: inline-flex; align-items: center; gap: var(--space-2); font-family: var(--font-family-code); font-size: var(--font-size-md); color: var(--color-text-placeholder); }
-.swatch { width: 12px; height: 12px; box-shadow: inset 0 0 0 1px oklch(100% 0 0 / 0.14); flex: none; display: inline-block; }
+.placeholderValue { display: inline-flex; align-items: center; gap: var(--space-2); font-family: var(--font-family-code); font-size: var(--font-size-sm); color: var(--color-text-placeholder); }
+.swatch { width: 0.875rem; height: 0.875rem; box-shadow: inset 0 0 0 1px oklch(100% 0 0 / 0.14); flex: none; display: inline-block; }
 
 .sevCount { display: inline-flex; align-items: center; gap: var(--space-3); }
 .issuesButton {
@@ -117,21 +117,21 @@
 .issuesButton[data-focus-visible] { outline: 1px solid var(--color-border-focus); }
 .flagText { color: var(--color-text-flag); }
 .blockText { color: var(--color-text-block); }
-.issuesDialog { padding: var(--space-4); outline: none; max-width: 380px; }
+.issuesDialog { padding: var(--space-4); outline: none; max-width: 26rem; }
 .issueList { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-3); }
-.issueList li { display: grid; grid-template-columns: 14px 1fr; gap: var(--space-2); align-items: baseline; }
+.issueList li { display: grid; grid-template-columns: 1rem 1fr; gap: var(--space-2); align-items: baseline; }
 
 .popover {
   font-family: var(--font-family-ui); font-size: var(--font-size-md); color: var(--color-text-default);
   background: var(--color-bg-raised); border: 1px solid var(--color-border-strong);
-  box-shadow: var(--shadow-popover); max-height: 320px; overflow: auto;
+  box-shadow: var(--shadow-popover); max-height: 24rem; overflow: auto;
 }
-.listbox { outline: none; padding: var(--space-2) 0; min-width: 160px; }
-.option { display: flex; justify-content: space-between; gap: var(--space-4); padding: var(--space-2) var(--space-4); outline: none; cursor: default; }
+.listbox { outline: none; padding: var(--space-2) 0; min-width: 12rem; }
+.option { display: flex; justify-content: space-between; gap: var(--space-4); padding: 0.375rem var(--space-4); outline: none; cursor: default; }
 .option[data-focused] { background: var(--color-bg-hover); color: var(--color-text-strong); }
 .hint { color: var(--color-text-faint); font-size: var(--font-size-sm); }
 /* Column help above the suggestions. It wraps to the list's width rather than widening it. */
-.popoverWithHelp { min-width: 300px; }
+.popoverWithHelp { min-width: 21rem; }
 .suggestHelp {
   position: sticky; top: 0; z-index: 1;
   width: 0; min-width: 100%; box-sizing: border-box;
@@ -145,15 +145,15 @@
 .emptyLayer { margin: var(--space-6); padding: var(--space-7); border: 1px solid var(--color-border-default); color: var(--color-text-muted); background: var(--color-bg-subtle); }
 .emptyLayer p { margin: 0 0 var(--space-2); }
 .below {
-  display: flex; align-items: center; gap: var(--space-5); padding: var(--space-3) var(--space-4);
+  display: flex; align-items: center; gap: var(--space-4); padding: var(--space-3) 1rem;
   border-top: 1px solid var(--color-border-subtle); background: var(--color-bg-chrome);
 }
-.linkButton { font: inherit; background: none; border: none; padding: 0; color: var(--color-text-accent); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.linkButton { font: inherit; background: none; border: none; padding: 0; color: var(--color-text-accent); cursor: pointer; text-decoration: underline; text-underline-offset: 0.2em; }
 
 .details { display: flex; flex-direction: column; gap: var(--space-5); }
 .detailRow { display: flex; align-items: flex-end; gap: var(--space-5); flex-wrap: wrap; }
 .detailHeading { font-size: var(--font-size-md); margin-bottom: var(--space-3); }
-.field { display: flex; flex-direction: column; gap: var(--space-1); }
+.field { display: flex; flex-direction: column; gap: var(--space-2); }
 .fieldLabel { font-size: var(--font-size-sm); color: var(--color-text-muted); }
 .textarea { font: inherit; color: inherit; padding: var(--space-2) var(--space-3); border: 1px solid var(--color-border-default); border-radius: var(--radius-sm); background: var(--color-bg-subtle); resize: vertical; }
 .textarea:focus { outline: none; border-color: var(--color-border-focus); background: var(--color-bg-focus); }
@@ -167,8 +167,8 @@
 .checked, .checked[data-hovered] { background: var(--color-bg-selected); }
 .checked > .td:first-child { box-shadow: inset 2px 0 0 var(--color-fill-accent); }
 .selectionBar {
-  display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4);
+  display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) 1rem;
   border-top: 1px solid var(--color-fill-accent-border); background: var(--color-bg-raised);
 }
-.selectionCount { font-weight: var(--font-weight-medium); color: var(--color-text-strong); padding: 0 var(--space-3); min-width: 88px; }
+.selectionCount { font-weight: var(--font-weight-medium); color: var(--color-text-strong); padding: 0 var(--space-3); min-width: 6.5rem; }
 .selectionHint { margin-left: auto; color: var(--color-text-faint); font-size: var(--font-size-sm); }

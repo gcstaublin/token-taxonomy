@@ -4,20 +4,20 @@
  * wrapping, and the problems beside it scroll within the same height.
  */
 .bar {
-  height: 140px;
-  padding: var(--space-5) var(--space-6);
+  height: 10.25rem;
+  padding: 1.125rem var(--space-6);
   border-bottom: 1px solid var(--color-border-subtle);
   background: var(--color-bg-subtle);
   overflow: hidden;
 }
-.top { display: flex; align-items: baseline; gap: var(--space-4); height: 18px; font-size: var(--font-size-sm); color: var(--color-text-faint); margin-bottom: var(--space-4); white-space: nowrap; overflow: hidden; }
+.top { display: flex; align-items: baseline; gap: var(--space-4); height: 1.375rem; font-size: var(--font-size-sm); color: var(--color-text-faint); margin-bottom: var(--space-4); white-space: nowrap; overflow: hidden; }
 .name { font-size: var(--font-size-md); font-weight: var(--font-weight-medium); color: var(--color-text-strong); }
 .none { color: var(--color-text-muted); font-weight: var(--font-weight-medium); }
-.body { display: flex; align-items: stretch; gap: var(--space-7); height: 78px; }
+.body { display: flex; align-items: stretch; gap: var(--space-7); height: 5.75rem; }
 .line { flex: 0 1 auto; min-width: 0; flex-wrap: nowrap; padding-bottom: 1px; overflow-x: auto; overflow-y: hidden; align-self: flex-start; }
 .side {
   display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: var(--space-2);
-  flex: 1 1 280px; min-width: 240px; max-width: 460px; overflow-y: auto;
+  flex: 1 1 20rem; min-width: 17rem; max-width: 32rem; overflow-y: auto;
   padding-left: var(--space-6); border-left: 1px solid var(--color-border-default);
 }
 .note { margin: 0; color: var(--color-text-muted); font-size: var(--font-size-md); align-self: center; max-width: 52ch; }
@@ -31,7 +31,7 @@
 .popover[data-entering] { animation: pop var(--duration-fast) var(--easing-out); }
 @keyframes pop { from { opacity: 0; transform: translateY(-3px); } }
 .dialog { outline: none; }
-.resolve { width: 560px; max-width: calc(100vw - 32px); }
+.resolve { width: 38rem; max-width: calc(100vw - 2rem); }
 .head { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-4); padding: var(--space-4) var(--space-5); border-bottom: 1px solid var(--color-border-default); }
 .title { font-size: var(--font-size-lg); }
 .sub { margin: var(--space-1) 0 0; font-size: var(--font-size-sm); color: var(--color-text-muted); }
@@ -49,13 +49,13 @@
 .meta { font-size: var(--font-size-sm); }
 .choice { margin-left: auto; font-size: var(--font-size-sm); color: var(--color-text-default); }
 .options { display: flex; flex-direction: column; gap: var(--space-2); padding: 0 var(--space-5) var(--space-4); }
-.optionRow { display: flex; align-items: center; gap: var(--space-4); min-height: 32px; }
-.radio { display: inline-flex; align-items: center; gap: var(--space-3); min-height: 28px; cursor: pointer; outline: none; color: var(--color-text-default); }
+.optionRow { display: flex; align-items: center; gap: var(--space-4); min-height: var(--size-control); }
+.radio { display: inline-flex; align-items: center; gap: var(--space-3); min-height: var(--size-control-small); cursor: pointer; outline: none; color: var(--color-text-default); }
 .radio[data-disabled] { color: var(--color-text-ghost); cursor: default; }
-.dot { width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid var(--color-border-control); display: grid; place-items: center; flex: none; }
+.dot { width: var(--size-mark); height: var(--size-mark); border-radius: 50%; border: 1.5px solid var(--color-border-control); display: grid; place-items: center; flex: none; }
 .radio[data-hovered] .dot { border-color: var(--color-border-control-hover); }
 .radio[data-selected] .dot { border-color: var(--color-fill-check); }
-.radio[data-selected] .dot::after { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--color-fill-check); }
+.radio[data-selected] .dot::after { content: ''; width: 0.4375rem; height: 0.4375rem; border-radius: 50%; background: var(--color-fill-check); }
 .radio[data-focus-visible] .dot { outline: 1px solid var(--color-border-focus); outline-offset: 2px; }
 .optionRow :global(button) { border-color: var(--color-border-control); }
 .wordOption { display: inline-flex; align-items: baseline; gap: var(--space-3); }

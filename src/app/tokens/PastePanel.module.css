@@ -2,7 +2,7 @@
 .overlay[data-entering] { animation: fade var(--duration-fast) var(--easing-out); }
 @keyframes fade { from { opacity: 0; } }
 .modal {
-  width: min(960px, 94vw); height: min(760px, 90vh);
+  width: min(64rem, 94vw); height: min(52rem, 90vh);
   background: var(--color-bg-raised); border: 1px solid var(--color-border-strong); box-shadow: var(--shadow-popover);
 }
 .modal[data-entering] { animation: pop 160ms var(--easing-out); }
@@ -19,13 +19,13 @@
 .field { flex: 1; display: flex; flex-direction: column; min-height: 0; }
 .label { font-size: var(--font-size-sm); color: var(--color-text-muted); margin-bottom: var(--space-3); }
 .textarea {
-  flex: 1; min-height: 240px; resize: none;
+  flex: 1; min-height: 17rem; resize: none;
   font-family: var(--font-family-code); font-size: var(--font-size-md); line-height: 1.6;
   color: var(--color-text-strong); background: var(--color-bg-subtle);
   border: 1px solid var(--color-border-default); border-radius: var(--radius-sm);
   padding: var(--space-4) var(--space-5);
 }
-.textarea::placeholder { color: var(--color-text-ghost); }
+.textarea::placeholder { color: var(--color-text-faint); }
 .textarea:focus { outline: none; border-color: var(--color-border-focus); }
 .hint { margin: 0; color: var(--color-text-faint); font-size: var(--font-size-sm); max-width: 80ch; }
 
@@ -38,19 +38,19 @@
 .sectionNote { margin: 0; color: var(--color-text-muted); font-size: var(--font-size-sm); }
 
 .words { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--color-border-subtle); }
-.wordRow { display: grid; grid-template-columns: minmax(120px, 1fr) minmax(180px, 1.2fr) 130px 200px 150px; align-items: center; gap: var(--space-4); padding: var(--space-3) 0; border-bottom: 1px solid var(--color-border-subtle); }
+.wordRow { display: grid; grid-template-columns: minmax(6.5rem, 1fr) minmax(13.5rem, 1.2fr) 10.5rem 13rem 10rem; align-items: center; gap: var(--space-4); padding: var(--space-3) 0; border-bottom: 1px solid var(--color-border-subtle); }
 .wordText { font-size: var(--font-size-lg); color: var(--color-text-strong); }
 .meta { display: inline-flex; align-items: center; gap: var(--space-4); color: var(--color-text-faint); font-size: var(--font-size-sm); white-space: nowrap; }
 .unclear { display: inline-flex; align-items: center; gap: var(--space-2); color: var(--color-text-flag); }
 
 .names { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--color-border-subtle); }
-.name { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: var(--space-4); min-height: 34px; padding: 0 var(--space-2); border-bottom: 1px solid var(--color-border-subtle); }
+.name { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: var(--space-4); min-height: 2.5rem; padding: 0 var(--space-2); border-bottom: 1px solid var(--color-border-subtle); }
 .left .nameLine { color: var(--color-text-faint); }
 .nameLine { font-family: var(--font-family-code); color: var(--color-text-strong); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sep { color: var(--color-text-faint); }
 .prefix { color: var(--color-text-muted); }
 .add { color: var(--color-text-accent); }
-.flag, .unknown { text-decoration: underline; text-decoration-color: var(--color-border-flag); text-underline-offset: 4px; }
+.flag, .unknown { text-decoration: underline; text-decoration-color: var(--color-border-flag); text-underline-offset: 0.3em; }
 .replace { color: var(--color-text-ok); }
 .dropped { color: var(--color-text-block); text-decoration: line-through; }
 .status { color: var(--color-text-muted); font-size: var(--font-size-sm); white-space: nowrap; }
@@ -59,7 +59,7 @@
 .srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .wordRow :global(.react-aria-Select), .wordRow > div { min-width: 0; }
 .wordRow button { width: 100%; }
-.value { display: inline-flex; align-items: baseline; gap: var(--space-3); max-width: 260px; overflow: hidden; white-space: nowrap; font-family: var(--font-family-code); font-size: var(--font-size-sm); color: var(--color-text-default); }
+.value { display: inline-flex; align-items: baseline; gap: var(--space-3); max-width: 18rem; overflow: hidden; white-space: nowrap; font-family: var(--font-family-code); font-size: var(--font-size-sm); color: var(--color-text-default); }
 .value > span:last-child { overflow: hidden; text-overflow: ellipsis; }
 .type { color: var(--color-text-faint); font-family: var(--font-family-ui); }
 .faint { color: var(--color-text-placeholder); }
