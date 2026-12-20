@@ -38,8 +38,10 @@ of names or token JSON:
 Step 5 is built (`src/core/renames.ts`). A Taxonomy change that would rename approved
 tokens (renaming a word; reordering, removing or hiding a column in use; the namespace or
 layer prefix) first shows each old and new name, plus any names it would duplicate. Draft
-tokens skip the preview, and aliases follow by ID. The Export screen lists the names that
-changed since the last export and downloads them as `<project>.renames.json`.
+tokens skip the preview, and aliases follow by ID. Approved tokens have a check beside
+their name in the table; change it from the row menu, the selection bar or Details. The
+Export screen lists the names that changed since the last export and downloads them as
+`<project>.renames.json`.
 
 Step 6, presets and inline help, is under way. Research on candidate presets (Nathan Curtis,
 Adobe Spectrum, GitHub Primer) is in `docs/2026-12-12-preset-research.md`. Presets are plain
