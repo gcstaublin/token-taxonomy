@@ -1,16 +1,16 @@
-.screen { display: flex; flex-direction: column; gap: var(--space-8); max-width: 1400px; padding: var(--space-6); }
+.screen { display: flex; flex-direction: column; gap: var(--space-8); max-width: 96rem; padding: var(--space-6); }
 .section { display: flex; flex-direction: column; gap: var(--space-5); }
 .sectionHead h2 { font-size: var(--font-size-xl); }
 .help { color: var(--color-text-muted); margin: var(--space-2) 0 0; max-width: 70ch; }
 .cardTitle input:not(:focus), .columnName input:not(:focus), .groupField input:not(:focus), .wordText input:not(:focus) {
-  text-decoration: underline dotted var(--color-text-faint); text-underline-offset: 4px;
+  text-decoration: underline dotted var(--color-text-faint); text-underline-offset: 0.3em;
 }
 .muted { color: var(--color-text-muted); }
 .flag { color: var(--color-text-flag); font-size: var(--font-size-sm); }
 
-.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(440px, 100%), 1fr)); gap: var(--space-4); }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(27rem, 100%), 1fr)); gap: var(--space-5); }
 /* Wider than column cards, to fit a layer's column table. */
-.layerCards { grid-template-columns: repeat(auto-fill, minmax(min(520px, 100%), 1fr)); }
+.layerCards { grid-template-columns: repeat(auto-fill, minmax(min(37rem, 100%), 1fr)); }
 .card {
   border: 1px solid var(--color-border-default);
   background: var(--color-bg-subtle);
@@ -21,7 +21,7 @@
 .cardHead { display: flex; align-items: center; gap: var(--space-3); }
 .cardHead > :last-child { margin-left: auto; }
 .cardTitle { font-weight: var(--font-weight-bold); font-size: var(--font-size-lg); font-family: var(--font-family-code); color: var(--color-text-strong); flex: 0 1 auto; }
-.cardTitle input { field-sizing: content; min-width: 60px; }
+.cardTitle input { field-sizing: content; min-width: 4rem; }
 .example {
   margin: 0; padding: var(--space-3) var(--space-4);
   background: var(--color-bg-page); border: 1px solid var(--color-border-subtle);
@@ -32,11 +32,11 @@
 .layerColumns { border-collapse: collapse; width: 100%; }
 .layerColumns th {
   text-align: left; font-weight: var(--font-weight-medium); font-size: var(--font-size-sm);
-  color: var(--color-text-faint); padding: var(--space-2); white-space: nowrap;
+  color: var(--color-text-faint); padding: var(--space-2); white-space: nowrap; vertical-align: bottom;
 }
 /* The long first heading may wrap, so the group field gets the room instead. */
 .layerColumns th:nth-child(2) { white-space: normal; }
-.layerColumns td { padding: var(--space-1) var(--space-2); border-top: 1px solid var(--color-border-subtle); }
+.layerColumns td { padding: var(--space-2) var(--space-2); border-top: 1px solid var(--color-border-subtle); }
 .layerColumns tbody tr:hover td { background: var(--color-bg-raised); }
 /* As wide as the name, so similar names can be told apart. The longest still fits in the narrowest layer card. */
 .columnName input { field-sizing: content; min-width: 6ch; max-width: 18ch; }
@@ -44,7 +44,7 @@
 .hiddenColumn .columnName input:not(:focus) { text-decoration: line-through; }
 /* Drag a column by its grip onto another row to take that row's place. */
 .layerColumns th.dragColumn, .layerColumns td.dragColumn { width: 1px; padding-right: 0; }
-.drag { color: var(--color-text-ghost); cursor: grab; padding: var(--space-1); display: inline-flex; border-radius: var(--radius-sm); }
+.drag { color: var(--color-text-ghost); cursor: grab; padding: var(--space-1); display: inline-flex; vertical-align: middle; border-radius: var(--radius-sm); }
 .drag:hover { color: var(--color-text-muted); }
 .drag:focus-visible { outline: 1px solid var(--color-border-focus); }
 .dragging td { opacity: 0.4; }
@@ -56,7 +56,9 @@
 .addRow { display: flex; gap: var(--space-3); flex-wrap: wrap; align-items: flex-start; }
 
 .columnHelp { color: var(--color-text-muted); }
-.words { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-2); }
+/* Pulled out by the field's own padding and border, so the text lines up with the rest of the card. */
+.cardTitle, .columnHelp { margin-left: calc(-1 * var(--space-3) - 1px); }
+.words { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-3); }
 .word {
   display: inline-flex; align-items: center;
   border: 1px solid var(--color-border-default);
@@ -65,26 +67,28 @@
   transition: border-color var(--duration-fast) var(--easing-out);
 }
 .word:hover, .word:focus-within { border-color: var(--color-border-strong); }
-.wordText input { field-sizing: content; min-width: 2ch; max-width: 24ch; }
+.wordText input { field-sizing: content; min-width: 2ch; max-width: 24ch; min-height: 0; padding-block: var(--space-2); }
+/* Columns can hold a hundred words, so a word is a little shorter than other controls. */
+.word button { min-height: 1.75rem; }
 .uses { font-size: var(--font-size-xs); color: var(--color-text-faint); padding: 0 var(--space-2); }
 .limit { font-family: var(--font-family-ui); font-size: var(--font-size-xs); color: var(--color-text-muted); padding-left: var(--space-2); white-space: nowrap; }
-.addWord input { width: 120px; }
+.addWord input { width: 8.5rem; min-height: 1.875rem; padding-block: var(--space-2); }
 
 .wordLayers { display: flex; flex-direction: column; gap: var(--space-3); }
 .wordLayers p { margin: 0; }
 .wordLayer { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); }
 
-.rules { display: flex; flex-direction: column; gap: var(--space-2); }
+.rules { display: flex; flex-direction: column; gap: var(--space-3); }
 .rule {
-  display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2);
-  padding: var(--space-2) var(--space-3); border: 1px solid var(--color-border-default); background: var(--color-bg-subtle);
+  display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3);
+  padding: var(--space-3) var(--space-4); border: 1px solid var(--color-border-default); background: var(--color-bg-subtle);
 }
 .condition { display: inline-flex; align-items: center; gap: var(--space-2); }
 .ruleWord { color: var(--color-text-faint); font-size: var(--font-size-sm); }
 .ruleDelete { margin-left: auto; }
 
 /* Looks like a field at rest, since its heading is the only label. */
-.namespace { max-width: 420px; }
+.namespace { max-width: 28rem; }
 .namespace input { border-color: var(--color-border-default); background: var(--color-bg-subtle); }
 .srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 

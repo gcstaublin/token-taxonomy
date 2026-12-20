@@ -15,7 +15,7 @@ body {
 }
 h1, h2, h3 { margin: 0; font-weight: var(--font-weight-bold); color: var(--color-text-strong); letter-spacing: var(--letter-spacing-tight); }
 code { font-family: var(--font-family-code); font-size: var(--font-size-sm); }
-a { color: var(--color-text-accent); text-underline-offset: 3px; text-decoration-color: color-mix(in srgb, var(--color-fill-accent) 40%, transparent); }
+a { color: var(--color-text-accent); text-underline-offset: 0.2em; text-decoration-color: color-mix(in srgb, var(--color-fill-accent) 40%, transparent); }
 a:hover { text-decoration-color: currentColor; }
 strong { color: var(--color-text-strong); font-weight: var(--font-weight-bold); }
 ::selection { background: oklch(60% 0.15 262 / 0.35); color: var(--color-text-strong); }
@@ -24,9 +24,9 @@ strong { color: var(--color-text-strong); font-weight: var(--font-weight-bold); 
 * { scrollbar-width: thin; scrollbar-color: var(--color-graphite-600) transparent; caret-color: var(--color-text-accent); }
 
 /* Severity marks: small squares, one per problem area. Filled blocks, hollow flags. */
-.sev { display: inline-block; flex: none; width: 8px; height: 8px; vertical-align: 0.05em; }
+.sev { display: inline-block; flex: none; width: 0.5rem; height: 0.5rem; vertical-align: 0.05em; }
 .sev-block { background: var(--color-text-block); }
-.sev-flag { width: 8px; height: 8px; border: 1.5px solid var(--color-text-flag); }
+.sev-flag { width: 0.5rem; height: 0.5rem; border: 1.5px solid var(--color-text-flag); }
 .sev-ok { background: var(--color-fill-ok); }
 .sev-placeholder { background: var(--color-fill-placeholder); }
 
