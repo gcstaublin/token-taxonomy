@@ -60,7 +60,7 @@
 .cardTitle, .columnHelp { margin-left: calc(-1 * var(--space-3) - 1px); }
 .words { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-3); }
 .word {
-  display: inline-flex; align-items: center;
+  display: inline-flex; align-items: center; max-width: 100%;
   border: 1px solid var(--color-border-default);
   background: var(--color-bg-raised); font-family: var(--font-family-code); font-size: var(--font-size-sm);
   padding: 0 var(--space-1) 0 var(--space-2);
@@ -71,7 +71,7 @@
 /* Columns can hold a hundred words, so a word is a little shorter than other controls. */
 .word button { min-height: 1.75rem; }
 .uses { font-size: var(--font-size-xs); color: var(--color-text-faint); padding: 0 var(--space-2); }
-.limit { font-family: var(--font-family-ui); font-size: var(--font-size-xs); color: var(--color-text-muted); padding-left: var(--space-2); white-space: nowrap; }
+.limit { font-family: var(--font-family-ui); font-size: var(--font-size-xs); color: var(--color-text-muted); padding-left: var(--space-2); }
 .addWord input { width: 8.5rem; min-height: 1.875rem; padding-block: var(--space-2); }
 
 .wordLayers { display: flex; flex-direction: column; gap: var(--space-3); }

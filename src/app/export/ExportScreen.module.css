@@ -1,9 +1,13 @@
 .screen { display: grid; grid-template-columns: minmax(21rem, 27rem) 1fr; align-items: stretch; flex: 1; min-height: 0; }
-@media (max-width: 56rem) { .screen { grid-template-columns: 1fr; } .side { position: static; border-right: none; } }
 .side {
   display: flex; flex-direction: column; gap: var(--space-6);
   padding: var(--space-6); border-right: 1px solid var(--color-border-subtle); background: var(--color-bg-subtle);
   position: sticky; top: var(--size-header); align-self: start; min-height: calc(100vh - var(--size-header));
+}
+/* Stacked: the options take only the height they need, so the preview follows them. After .side, to win over it. */
+@media (max-width: 56rem) {
+  .screen { grid-template-columns: 1fr; align-content: start; }
+  .side { position: static; min-height: 0; border-right: none; border-bottom: 1px solid var(--color-border-subtle); }
 }
 .side h2 { font-size: var(--font-size-xl); }
 .label { font-size: var(--font-size-sm); font-weight: var(--font-weight-medium); color: var(--color-text-faint); margin-bottom: var(--space-3); }

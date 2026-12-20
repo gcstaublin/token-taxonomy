@@ -57,7 +57,7 @@
 .saved, .saveError { display: inline-flex; align-items: center; gap: var(--space-3); font-size: var(--font-size-sm); margin: 0 var(--space-3); white-space: nowrap; }
 .saved { color: var(--color-text-faint); }
 .saveError { color: var(--color-text-block); }
-@media (max-width: 64rem) { .saved { display: none; } }
+@media (max-width: 63.5rem) { .saved { display: none; } }
 .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 /*
  * The Tokens screen fills the window exactly and scrolls only its table, so the
