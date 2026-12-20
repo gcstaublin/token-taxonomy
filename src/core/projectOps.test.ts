@@ -31,6 +31,7 @@ import {
   resolveType,
   serializeProject,
   setCellText,
+  setStatus,
   setLayerColumnGroup,
   setNamespace,
   splitGroups,
@@ -188,6 +189,13 @@ describe('tokens', () => {
     expect(added.project.tokens.map((t) => t.id)).toEqual(['a', 'tok-1', 'b'])
     const dup = duplicateToken({ ...p, tokens: [tok('a', 'semantic', { category: 'color' }, { status: 'approved' })] }, 'a', make)
     expect(dup.project.tokens[1]).toMatchObject({ id: 'tok-2', status: 'draft', cells: { category: { wordId: 'category:color' } } })
+  })
+
+  it('sets the status of several tokens and leaves the rest alone', () => {
+    const p = makeProject({ tokens: ['a', 'b', 'c'].map((id) => tok(id, 'semantic', {})) })
+    const approved = setStatus(p, ['a', 'c'], 'approved')
+    expect(approved.tokens.map((t) => t.status)).toEqual(['approved', 'draft', 'approved'])
+    expect(setStatus(approved, ['a'], 'draft').tokens.map((t) => t.status)).toEqual(['draft', 'draft', 'approved'])
   })
 
   it('duplicates several rows as a block after the last of them', () => {

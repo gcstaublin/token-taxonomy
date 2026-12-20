@@ -19,5 +19,5 @@ Ideas from the Forme redesign (December 2026) that we set aside, so they can be 
 ## Layout
 
 - **Columns jump when a cell is edited.** Opening a cell's editor widens its column, so every column in the table shifts, then shifts back when the edit closes. The table sizes columns to their content, and the editor's field is wider than the text it replaces. Options: give the token table fixed column widths (`table-layout: fixed`, set from the column type), or lay the editor over the cell without changing its size. This makes the app feel unfinished, so do it soon.
-- **Narrow windows.** At around 1100px the token table gets wide, and the Problems column scrolls out of view. Try a pinned Name column, or collapse Description and Status.
+- **Narrow windows.** At around 1100px the token table gets wide, and the Problems column scrolls out of view. Try a pinned Name column, or collapse Description.
 - **Sketch the Taxonomy screen** in the Forme style. So far it has only been restyled, not redesigned.

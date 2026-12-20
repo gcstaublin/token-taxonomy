@@ -36,6 +36,7 @@ import {
   NAME_SEPARATOR,
   removeTokens,
   setCellText,
+  setStatus,
   setValue,
   TOKEN_TYPES,
   updateToken,
@@ -55,7 +56,7 @@ import { EditableCell, TextEditor, type Suggestion } from './cells'
 import { onGridKeyDownCapture } from './editKeys'
 import { formatValue, parseValueText } from './valueText'
 import { AllowWordButton, focusCell, NameBar } from './NameBar'
-import { CloseIcon, CopyIcon, GripIcon, MoreIcon, PasteIcon, PlusIcon } from '../ui/icons'
+import { CheckIcon, CloseIcon, CopyIcon, GripIcon, MoreIcon, PasteIcon, PlusIcon } from '../ui/icons'
 import { DuplicateAsDialog } from './DuplicateAsDialog'
 import { keepShown, toggleRows } from './selection'
 import { PastePanel } from './PastePanel'
@@ -163,6 +164,10 @@ export function TokensScreen({ params = '' }: { params?: string }) {
     let i = 0
     return () => pool[i++]!
   }
+  // One button for both: approve while any selected token is a draft, otherwise back to draft.
+  const nextStatus = rows.some((t) => checked.has(t.id) && t.status === 'draft') ? 'approved' : 'draft'
+  const markSelection = () =>
+    change(`Mark ${selection.length} token${selection.length === 1 ? '' : 's'} ${nextStatus}`, (p) => setStatus(p, selection, nextStatus))
   const duplicateSelection = () => {
     const pool = newIds(selection.length)
     change(`Duplicate ${selection.length} tokens`, (p) => duplicateTokens(p, selection, fromPool(pool)).project)
@@ -251,6 +256,8 @@ export function TokensScreen({ params = '' }: { params?: string }) {
           {selection.length > 0 ? (
             <SelectionBar
               count={selection.length}
+              nextStatus={nextStatus}
+              onMark={markSelection}
               onDuplicate={duplicateSelection}
               onDuplicateAs={() => setDuplicatingAs(true)}
               onDelete={() => deleteTokens(selection)}
@@ -430,7 +437,7 @@ function TokenTable(props: {
             {band('Token')}
             Name
           </Column>
-          {['Type', 'Value', 'Description', 'Status', 'Problems'].map((label) => (
+          {['Type', 'Value', 'Description', 'Problems'].map((label) => (
             <Column key={label} className={styles.th}>
               {band()}
               {label}
@@ -507,6 +514,12 @@ function TokenTable(props: {
                   <span className={token.deprecated ? styles.deprecated : undefined} title={typeof token.deprecated === 'string' ? `Deprecated: ${token.deprecated}` : undefined}>
                     {a?.name ? <TokenName path={a.path} /> : <span className={styles.faint}>—</span>}
                   </span>
+                  {token.status === 'approved' && (
+                    <span className={styles.approved} title="Approved. You'll be asked before a taxonomy change renames it.">
+                      <CheckIcon />
+                      <span className={styles.srOnly}>Approved</span>
+                    </span>
+                  )}
                 </Cell>
                 <Cell className={styles.td}>
                   <TypeSelect
@@ -554,18 +567,6 @@ function TokenTable(props: {
                   />
                 </Cell>
                 <Cell className={styles.td}>
-                  <Select
-                    label="Status"
-                    quiet
-                    value={token.status}
-                    options={[
-                      { id: 'draft', label: 'Draft' },
-                      { id: 'approved', label: 'Approved' },
-                    ]}
-                    onChange={(status) => change('Change status', (p) => updateToken(p, token.id, (x) => ({ ...x, status })))}
-                  />
-                </Cell>
-                <Cell className={styles.td}>
                   <IssuesButton token={token} issues={rowIssues} />
                 </Cell>
                 <Cell className={styles.td}>
@@ -574,6 +575,11 @@ function TokenTable(props: {
                     size="small"
                     items={[
                       { id: 'details', label: 'Details…', onAction: () => props.onDetails(token.id) },
+                      {
+                        id: 'status',
+                        label: token.status === 'approved' ? 'Mark draft' : 'Mark approved',
+                        onAction: () => change('Change status', (p) => setStatus(p, [token.id], token.status === 'approved' ? 'draft' : 'approved')),
+                      },
                       { id: 'below', label: 'Add token below', onAction: () => change('Add token', (p) => addToken(p, layer.id, token.id).project) },
                       { id: 'dup', label: 'Duplicate', onAction: () => change('Duplicate token', (p) => duplicateToken(p, token.id).project) },
                       { id: 'delete', label: 'Delete', danger: true, onAction: () => props.onDelete(token.id) },
@@ -592,12 +598,24 @@ function TokenTable(props: {
 }
 
 /** Takes the place of the bar below the table while rows are selected. */
-function SelectionBar(props: { count: number; onDuplicate: () => void; onDuplicateAs: () => void; onDelete: () => void; onClear: () => void }) {
+function SelectionBar(props: {
+  count: number
+  nextStatus: Token['status']
+  onMark: () => void
+  onDuplicate: () => void
+  onDuplicateAs: () => void
+  onDelete: () => void
+  onClear: () => void
+}) {
   return (
     <div className={styles.selectionBar} role="toolbar" aria-label="Selected tokens">
       <span className={styles.selectionCount} aria-live="polite">
         {props.count} selected
       </span>
+      <Button variant="quiet" onPress={props.onMark}>
+        <CheckIcon />
+        Mark {props.nextStatus}
+      </Button>
       <Button variant="quiet" onPress={props.onDuplicate}>
         <CopyIcon />
         Duplicate

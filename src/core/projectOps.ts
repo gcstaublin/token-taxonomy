@@ -468,6 +468,11 @@ export function addToken(p: Project, layerId: string, after?: string, newId: IdM
   return { project: { ...p, tokens: insertAfter(p.tokens, token, after) }, tokenId }
 }
 
+export function setStatus(p: Project, tokenIds: Iterable<string>, status: Token['status']): Project {
+  const ids = new Set(tokenIds)
+  return { ...p, tokens: p.tokens.map((t) => (ids.has(t.id) ? { ...t, status } : t)) }
+}
+
 /** A copy right below the original, as a draft. */
 export function duplicateToken(p: Project, tokenId: string, newId: IdMaker = makeId): { project: Project; tokenId: string } {
   const source = p.tokens.find((t) => t.id === tokenId)
