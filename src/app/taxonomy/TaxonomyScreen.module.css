@@ -90,7 +90,6 @@
 /* Looks like a field at rest, since its heading is the only label. */
 .namespace { max-width: 28rem; }
 .namespace input { border-color: var(--color-border-default); background: var(--color-bg-subtle); }
-.srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* A rule above the first column of each group, matching the band over the token table. */
 .layerColumns tr.groupStart td { border-top-color: var(--color-border-strong); }

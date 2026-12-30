@@ -5,8 +5,10 @@
 import { useMemo, useState } from 'react'
 import { Input, Label, Radio, RadioGroup, TextField } from 'react-aria-components'
 import { analyze, cellText, duplicateTokensAs, indexProject, referencedIds, wordsForLayer, type DuplicateAs, type Layer, type Project } from '../../core'
-import { Button, ModalDialog, Select } from '../ui/ui'
-import uiStyles from '../ui/ui.module.css'
+import { Button } from '../ui/Button'
+import { ModalDialog } from '../ui/ModalDialog'
+import { Select } from '../ui/Select'
+import shared from '../ui/shared.module.css'
 import styles from './DuplicateAsDialog.module.css'
 
 const PREVIEW_LIMIT = 12
@@ -127,7 +129,7 @@ export function DuplicateAsDialog(props: {
 
         <TextField value={text} onChange={setText} autoFocus className={styles.field}>
           <Label className={styles.label}>To</Label>
-          <Input className={`${uiStyles.input} ${styles.input}`} placeholder={suggestions.slice(0, 3).join(', ') || 'red, orange'} />
+          <Input className={`${shared.input} ${styles.input}`} placeholder={suggestions.slice(0, 3).join(', ') || 'red, orange'} />
           <span className={styles.hint}>One set of copies for each word. Separate words with commas or spaces.</span>
         </TextField>
         {suggestions.length > 0 && (
@@ -192,7 +194,7 @@ export function DuplicateAsDialog(props: {
           )}
         </div>
 
-        <div className={uiStyles.dialogActions}>
+        <div className={shared.dialogActions}>
           <Button onPress={props.onClose}>Cancel</Button>
           <Button variant="primary" type="submit" isDisabled={!count}>
             {count ? `Add ${count} token${count === 1 ? '' : 's'}` : 'Add tokens'}

@@ -1,0 +1,52 @@
+/*
+ * Styles that several controls use. In a component, import this before the
+ * component's own stylesheet, so the component's rules come later and win.
+ */
+
+/* Text for screen readers only. */
+.srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Fields */
+.inline { display: inline-flex; flex-direction: column; min-width: 0; position: relative; }
+.label { font-size: var(--font-size-sm); color: var(--color-text-muted); margin-bottom: var(--space-2); }
+.input {
+  font: inherit;
+  line-height: 1.4;
+  color: inherit;
+  min-width: 0;
+  min-height: var(--size-control);
+  padding: 0.375rem var(--space-3);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  text-align: left;
+  transition: border-color var(--duration-fast) var(--easing-out), background var(--duration-fast) var(--easing-out);
+}
+.input::placeholder { color: var(--color-text-faint); }
+.input:hover { border-color: var(--color-border-default); }
+.input:focus, .input[data-focused], .input[data-focus-visible] { outline: none; border-color: var(--color-border-focus); background: var(--color-bg-focus); }
+.inline:has(.label) .input { border-color: var(--color-border-default); background: var(--color-bg-subtle); }
+.inline[data-invalid] .input { border-color: var(--color-border-block); }
+.error { color: var(--color-text-block); font-size: var(--font-size-sm); }
+
+/* Lists that open over the page */
+.popover {
+  font-family: var(--font-family-ui);
+  font-size: var(--font-size-md);
+  color: var(--color-text-default);
+  background: var(--color-bg-raised);
+  border: 1px solid var(--color-border-strong);
+  box-shadow: var(--shadow-popover);
+  max-height: 24rem;
+  overflow: auto;
+}
+.popover[data-entering] { animation: pop var(--duration-fast) var(--easing-out); }
+@keyframes pop { from { opacity: 0; transform: translateY(-3px); } }
+.listbox { outline: none; padding: var(--space-2) 0; min-width: 12rem; }
+.option { padding: var(--space-3) var(--space-4); outline: none; cursor: default; }
+.option[data-focused] { background: var(--color-bg-hover); color: var(--color-text-strong); }
+.option[data-selected] { color: var(--color-text-strong); box-shadow: inset 0 0 0 1px var(--color-border-default); }
+.option[data-disabled] { color: var(--color-text-faint); }
+
+/* The row of buttons that ends a dialog */
+.dialogActions { display: flex; justify-content: flex-end; gap: var(--space-3); }

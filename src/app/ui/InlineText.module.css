@@ -1,0 +1,14 @@
+.grow { display: grid; min-width: 0; }
+.grow::after { content: attr(data-text) ' '; visibility: hidden; pointer-events: none; padding: 0.375rem var(--space-3); border: 1px solid transparent; }
+.grow > *, .grow::after { grid-area: 1 / 1; min-width: 0; box-sizing: border-box; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.grow > textarea { width: 100%; resize: none; overflow: hidden; }
+.code { font-family: var(--font-family-code); font-size: var(--font-size-sm); }
+
+/* Floats over what's below, so nothing moves (and no click misses) as the field gains and loses focus. */
+.hint { display: none; }
+.field:focus-within:not([data-invalid]) .hint {
+  display: block; position: absolute; top: calc(100% + var(--space-1)); left: 0; z-index: 1;
+  width: max-content; max-width: 32ch; padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border-strong); background: var(--color-bg-raised);
+  color: var(--color-text-muted); font-size: var(--font-size-sm); pointer-events: none;
+}

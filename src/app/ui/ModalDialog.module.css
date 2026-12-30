@@ -1,0 +1,9 @@
+.overlay { position: fixed; inset: 0; background: oklch(10% 0.003 85 / 0.72); display: grid; place-items: center; z-index: 10; }
+.overlay[data-entering] { animation: fade var(--duration-fast) var(--easing-out); }
+@keyframes fade { from { opacity: 0; } }
+.modal { background: var(--color-bg-raised); border: 1px solid var(--color-border-strong); box-shadow: var(--shadow-popover); width: min(30rem, 92vw); max-height: 90vh; overflow: auto; }
+.modal[data-entering] { animation: pop 160ms var(--easing-out); }
+@keyframes pop { from { opacity: 0; transform: translateY(-3px); } }
+.wide { width: min(44rem, 92vw); }
+.dialog { padding: var(--space-6); outline: none; display: flex; flex-direction: column; gap: var(--space-5); }
+.dialogTitle { font-size: var(--font-size-lg); }

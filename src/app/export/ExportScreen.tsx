@@ -4,7 +4,8 @@ import { exportTokens, renameList, renameListJson, type ExportOptions, type Issu
 import { downloadText, slugFor } from '../files'
 import { useProject } from '../store'
 import { tokensLink } from '../tokens/TokensScreen'
-import { Button, Checkbox } from '../ui/ui'
+import { Button } from '../ui/Button'
+import { Checkbox } from '../ui/Checkbox'
 import { CopyIcon, DownloadIcon } from '../ui/icons'
 import styles from './ExportScreen.module.css'
 

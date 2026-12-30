@@ -56,7 +56,6 @@
 .status { color: var(--color-text-muted); font-size: var(--font-size-sm); white-space: nowrap; }
 .from { color: var(--color-text-faint); font-family: var(--font-family-code); }
 .pick { padding: var(--space-2); }
-.srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .wordRow :global(.react-aria-Select), .wordRow > div { min-width: 0; }
 .wordRow button { width: 100%; }
 .value { display: inline-flex; align-items: baseline; gap: var(--space-3); max-width: 18rem; overflow: hidden; white-space: nowrap; font-family: var(--font-family-code); font-size: var(--font-size-sm); color: var(--color-text-default); }

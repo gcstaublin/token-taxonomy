@@ -1,0 +1,33 @@
+/* Buttons: outline by default. One filled (primary) button per view, at most. */
+.button {
+  font: inherit;
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-medium);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--size-control);
+  padding: 0 var(--space-4);
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-default);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background var(--duration-fast) var(--easing-out), border-color var(--duration-fast) var(--easing-out), color var(--duration-fast) var(--easing-out);
+}
+.button svg { flex: none; }
+.button[data-hovered] { border-color: var(--color-border-control-hover); color: var(--color-text-strong); }
+.button[data-pressed] { background: var(--color-bg-pressed); }
+.button[data-focus-visible] { outline: 1px solid var(--color-border-focus); outline-offset: 2px; }
+.button[data-disabled] { color: var(--color-text-ghost); cursor: default; background: transparent; border-color: var(--color-border-subtle); }
+.primary { background: var(--color-fill-accent); border-color: var(--color-fill-accent-border); color: var(--color-text-on-fill); }
+.primary[data-hovered] { background: var(--color-fill-accent-hover); border-color: var(--color-fill-accent-border); color: var(--color-text-on-fill); }
+.primary[data-pressed] { background: var(--color-fill-accent); }
+.quiet { border-color: transparent; background: transparent; color: var(--color-text-muted); }
+.quiet[data-hovered] { color: var(--color-text-strong); border-color: transparent; background: var(--color-bg-hover); }
+.quiet[data-disabled] { border-color: transparent; background: transparent; }
+/* Danger stays an outline: red is for problems, so a filled red slab would read as one. */
+.danger { border-color: var(--color-border-block); color: var(--color-text-block); }
+.danger[data-hovered] { border-color: var(--color-border-block); color: var(--color-text-block); background: var(--color-bg-block); }
+.small { padding: 0 var(--space-3); font-size: var(--font-size-sm); min-height: var(--size-control-small); }

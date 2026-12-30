@@ -1,0 +1,7 @@
+.select { display: inline-flex; flex-direction: column; }
+.selectButton { display: inline-flex; align-items: center; justify-content: space-between; gap: var(--space-3); cursor: pointer; border-color: var(--color-border-control); }
+.selectButton[data-hovered] { border-color: var(--color-border-control-hover); }
+.quietSelect { border-color: transparent; background: transparent; }
+.quietSelect[data-hovered] { border-color: var(--color-border-default); }
+.selectValue[data-placeholder] { color: var(--color-text-faint); }
+.chevron { display: inline-flex; color: var(--color-text-faint); flex: none; }

@@ -32,7 +32,10 @@ import {
 import { useProject } from '../store'
 import { byCloseness } from '../ui/closest'
 import { CloseIcon } from '../ui/icons'
-import { Button, Checkbox, Select } from '../ui/ui'
+import { Button } from '../ui/Button'
+import { Checkbox } from '../ui/Checkbox'
+import { Select } from '../ui/Select'
+import shared from '../ui/shared.module.css'
 import styles from './PastePanel.module.css'
 
 export function PastePanel(props: { layer: Layer; isOpen: boolean; onClose: () => void; onAdded: (tokenIds: string[]) => void }) {
@@ -314,7 +317,7 @@ function NameRow(props: {
   return (
     <li className={[styles.name, !props.included && styles.left].filter(Boolean).join(' ')}>
       <Checkbox isSelected={props.included} onChange={props.onToggle} isDisabled={!canAdd(m)} className={styles.pick}>
-        <span className={styles.srOnly}>Add {m.name || m.input}</span>
+        <span className={shared.srOnly}>Add {m.name || m.input}</span>
       </Checkbox>
       <span className={styles.nameLine} aria-label={m.name}>
         {m.prefix.map((w, i) => (
