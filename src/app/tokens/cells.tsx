@@ -7,6 +7,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { flushSync } from 'react-dom'
 import { ComboBox, Input, ListBox, ListBoxItem, Popover, Text, TextField, type Key } from 'react-aria-components'
 import { CANCEL_EDIT, START_EDIT } from './editKeys'
+import shared from '../ui/shared.module.css'
 import styles from './TokensScreen.module.css'
 
 type Done = (refocusCell: boolean) => void
@@ -161,7 +162,7 @@ export function TextEditor(props: {
     >
       <Input ref={input} className={inputClass} data-cancel-on-escape />
       {/* Read out with the field; the copy in the list below is for the eye only. */}
-      {props.help && <Text slot="description" className={styles.srOnly}>{props.help}</Text>}
+      {props.help && <Text slot="description" className={shared.srOnly}>{props.help}</Text>}
       <Popover className={props.help ? `${styles.popover} ${styles.popoverWithHelp}` : styles.popover} placement="bottom start">
         {props.help && (
           <p className={styles.suggestHelp} aria-hidden>

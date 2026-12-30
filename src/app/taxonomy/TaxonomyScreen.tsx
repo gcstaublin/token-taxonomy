@@ -45,9 +45,17 @@ import {
 import { useProject } from '../store'
 import { useRef, useState, type DragEvent } from 'react'
 import { useDrag, useDrop } from 'react-aria-components'
-import { AddField, Button, Checkbox, InlineText, MenuButton, ModalDialog, Select, useConfirm } from '../ui/ui'
+import { AddField } from '../ui/AddField'
+import { Button } from '../ui/Button'
+import { Checkbox } from '../ui/Checkbox'
+import { InlineText } from '../ui/InlineText'
+import { MenuButton } from '../ui/MenuButton'
+import { ModalDialog } from '../ui/ModalDialog'
+import { Select } from '../ui/Select'
+import { useConfirm } from '../ui/useConfirm'
 import { ArrowDownIcon, ArrowUpIcon, CloseIcon, GripIcon, MoreIcon } from '../ui/icons'
 import { RenamePreview } from './RenamePreview'
+import shared from '../ui/shared.module.css'
 import styles from './TaxonomyScreen.module.css'
 
 export function TaxonomyScreen() {
@@ -291,7 +299,7 @@ function LayerColumnRow({
           isDisabled={lc.hidden && !lc.required}
           onChange={(v) => edit('Change required', (p) => updateLayerColumn(p, layer.id, lc.columnId, { required: v }))}
         >
-          <span className={styles.srOnly}>{label} required{lc.hidden && !lc.required ? ' (not while hidden)' : ''}</span>
+          <span className={shared.srOnly}>{label} required{lc.hidden && !lc.required ? ' (not while hidden)' : ''}</span>
         </Checkbox>
       </td>
       <td>
@@ -300,7 +308,7 @@ function LayerColumnRow({
           isDisabled={lc.required && !lc.hidden}
           onChange={(v) => edit(v ? 'Hide column' : 'Show column', (p) => updateLayerColumn(p, layer.id, lc.columnId, { hidden: v }))}
         >
-          <span className={styles.srOnly}>{label} hidden{lc.required && !lc.hidden ? ' (not while required)' : ''}</span>
+          <span className={shared.srOnly}>{label} hidden{lc.required && !lc.hidden ? ' (not while required)' : ''}</span>
         </Checkbox>
       </td>
       <td className={styles.rowActions}>
@@ -397,14 +405,14 @@ function LayerCard({ layer, index, confirm }: { layer: Layer; index: number; con
             <thead>
               <tr>
                 <th className={styles.dragColumn}>
-                  <span className={styles.srOnly}>Drag to reorder</span>
+                  <span className={shared.srOnly}>Drag to reorder</span>
                 </th>
                 <th>Column, in name order</th>
                 <th>Group</th>
                 <th>Required</th>
                 <th>Hidden</th>
                 <th>
-                  <span className={styles.srOnly}>Actions</span>
+                  <span className={shared.srOnly}>Actions</span>
                 </th>
               </tr>
             </thead>

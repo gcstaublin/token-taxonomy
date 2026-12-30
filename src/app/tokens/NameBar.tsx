@@ -23,7 +23,8 @@ import { useProject } from '../store'
 import { ChevronDownIcon, ChevronUpIcon, CloseIcon } from '../ui/icons'
 import { NameLine, type NamePart } from '../ui/NameLine'
 import { byCloseness } from '../ui/closest'
-import { Button, Select } from '../ui/ui'
+import { Button } from '../ui/Button'
+import { Select } from '../ui/Select'
 import styles from './NameBar.module.css'
 
 type Unknown = { columnId: string; label: string; text: string }

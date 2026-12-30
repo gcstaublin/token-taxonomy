@@ -51,7 +51,13 @@ import {
   type TokenType,
 } from '../../core'
 import { useProject } from '../store'
-import { Button, Checkbox, InlineText, MenuButton, ModalDialog, Select, useConfirm } from '../ui/ui'
+import { Button } from '../ui/Button'
+import { Checkbox } from '../ui/Checkbox'
+import { InlineText } from '../ui/InlineText'
+import { MenuButton } from '../ui/MenuButton'
+import { ModalDialog } from '../ui/ModalDialog'
+import { Select } from '../ui/Select'
+import { useConfirm } from '../ui/useConfirm'
 import { EditableCell, TextEditor, type Suggestion } from './cells'
 import { onGridKeyDownCapture } from './editKeys'
 import { formatValue, parseValueText } from './valueText'
@@ -60,6 +66,7 @@ import { CheckIcon, CloseIcon, CopyIcon, GripIcon, MoreIcon, PasteIcon, PlusIcon
 import { DuplicateAsDialog } from './DuplicateAsDialog'
 import { keepShown, toggleRows } from './selection'
 import { PastePanel } from './PastePanel'
+import shared from '../ui/shared.module.css'
 import styles from './TokensScreen.module.css'
 
 export type Filter = 'all' | 'attention' | 'blocking' | 'placeholders'
@@ -411,7 +418,7 @@ function TokenTable(props: {
               >
                 {null}
               </Checkbox>
-              <span className={styles.srOnly}>Select and reorder</span>
+              <span className={shared.srOnly}>Select and reorder</span>
             </span>
           </Column>
           {columns.map((c, i) => {
@@ -426,7 +433,7 @@ function TokenTable(props: {
               >
                 {band(labelsGroup ? c.group : undefined)}
                 <span title={c.column.help}>
-                  {c.group && <span className={styles.srOnly}>{c.group}: </span>}
+                  {c.group && <span className={shared.srOnly}>{c.group}: </span>}
                   {c.column.label}
                   {c.required && <span className={styles.required} aria-label="required"> *</span>}
                 </span>
@@ -445,7 +452,7 @@ function TokenTable(props: {
           ))}
           <Column className={styles.th}>
             {band()}
-            <span className={styles.srOnly}>Actions</span>
+            <span className={shared.srOnly}>Actions</span>
           </Column>
         </TableHeader>
         <TableBody
@@ -517,7 +524,7 @@ function TokenTable(props: {
                   {token.status === 'approved' && (
                     <span className={styles.approved} title="Approved. You'll be asked before a taxonomy change renames it.">
                       <CheckIcon />
-                      <span className={styles.srOnly}>Approved</span>
+                      <span className={shared.srOnly}>Approved</span>
                     </span>
                   )}
                 </Cell>
@@ -717,11 +724,11 @@ function TokenName({ path }: { path: string[] }) {
 
 function IssuesButton({ token, issues }: { token: Token; issues: Issue[] }) {
   const { change, project } = useProject()
-  if (!issues.length) return <span className={styles.srOnly}>No problems</span>
+  if (!issues.length) return <span className={shared.srOnly}>No problems</span>
   const blocks = issues.filter((i) => i.severity === 'block')
   // A placeholder already shows in its value cell, so it isn't counted here.
   const flags = issues.filter((i) => i.severity === 'flag' && i.code !== 'placeholder')
-  if (!blocks.length && !flags.length) return <span className={styles.srOnly}>No problems</span>
+  if (!blocks.length && !flags.length) return <span className={shared.srOnly}>No problems</span>
   const label = [blocks.length && `${blocks.length} blocking`, flags.length && `${flags.length} flagged`].filter(Boolean).join(', ')
   return (
     <DialogTrigger>

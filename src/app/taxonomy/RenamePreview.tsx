@@ -1,4 +1,5 @@
 import type { Project, RenamePreview as Preview } from '../../core'
+import shared from '../ui/shared.module.css'
 import styles from './RenamePreview.module.css'
 
 /** Old and new names for the approved tokens a taxonomy change would rename, plus any names it would duplicate. */
@@ -19,7 +20,7 @@ export function RenamePreview({ project, preview }: { project: Project; preview:
               {showLayer && <th>Layer</th>}
               <th>Old name</th>
               <th>
-                <span className={styles.srOnly}>becomes</span>
+                <span className={shared.srOnly}>becomes</span>
               </th>
               <th>New name</th>
             </tr>
